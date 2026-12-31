@@ -9,7 +9,17 @@ export default defineConfig({
     hookTimeout: 20000,
     coverage: {
       provider: 'v8',
-      include: ['src/lib/learning.ts', 'src/lib/markdown.ts', 'server/ai.ts', 'server/db-core.ts', 'server/app.ts'],
+      include: [
+        'packages/core/srs.ts',
+        'packages/core/quiz.ts',
+        'packages/core/stats.ts',
+        'packages/core/markdown.ts',
+        'packages/core/sse.ts',
+        'server/ai-provider.ts',
+        'server/db-core.ts',
+        'server/services.ts',
+        'server/app.ts',
+      ],
       reporter: ['text', 'html'],
     },
   },

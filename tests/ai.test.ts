@@ -64,3 +64,30 @@ test('AI 调用失败时错误消息不回显 API Key', async () => {
     globalThis.fetch = realFetch
   }
 })
+
+test('streamChat 解析 OpenAI 兼容 SSE 增量并在 [DONE] 结束', async () => {
+  const { streamChat } = await import('../server/ai')
+  const encoder = new TextEncoder()
+  const chunks = [
+    'data: {"choices":[{"delta":{"content":"你"}}]}\n\n',
+    'data: {"choices":[{"delta":{"content":"好"}}]}\n\n',
+    'data: [DONE]\n\n',
+    'data: {"choices":[{"delta":{"content":"不应出现"}}]}\n\n',
+  ]
+  const body = new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk))
+      controller.close()
+    },
+  })
+  const realFetch = globalThis.fetch
+  try {
+    globalThis.fetch = (async () => new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })) as typeof fetch
+    const settings = { provider: '自定义', baseUrl: 'https://api.example.com/v1', model: 'm', apiKey: 'sk-stream-secret-key' }
+    const out: string[] = []
+    for await (const delta of streamChat(settings, [{ role: 'user', content: 'hi' }])) out.push(delta)
+    expect(out).toEqual(['你', '好'])
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})

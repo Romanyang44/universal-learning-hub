@@ -3,7 +3,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { makeTempDir, removeDir } from './helpers/temp-db'
 
-const ai = vi.hoisted(() => ({ chat: vi.fn(), testConnection: vi.fn(), listModels: vi.fn() }))
+const ai = vi.hoisted(() => ({ chat: vi.fn(), streamChat: vi.fn(), testConnection: vi.fn(), listModels: vi.fn() }))
 vi.mock('../server/ai', async (importOriginal) => ({ ...(await importOriginal<typeof import('../server/ai')>()), ...ai }))
 
 const KEY = 'sk-integration-secret-key-123456'
@@ -134,22 +134,133 @@ describe('API 集成', () => {
 
     ai.chat.mockRejectedValueOnce(new Error(`请求超时 ${KEY}`))
     const timeout = await api('POST', '/api/quiz/generate', { courseId, settings: SETTINGS })
-    expect(timeout.status).toBe(400)
-    expect(timeout.json.error).toContain('请求超时')
-    expect(timeout.json.error).not.toContain(KEY)
+    expect(timeout.status).toBe(502)
+    expect(timeout.json.error).toMatchObject({ code: 'AI_UPSTREAM' })
+    expect(timeout.json.error.message).toContain('请求超时')
+    expect(timeout.json.error.message).not.toContain(KEY)
 
     ai.chat.mockResolvedValueOnce('oops')
     const invalid = await api('POST', '/api/quiz/generate', { courseId, settings: SETTINGS })
-    expect(invalid.status).toBe(400)
-    expect(invalid.json.error).toMatch(/有效 JSON/)
+    expect(invalid.status).toBe(502)
+    expect(invalid.json.error).toMatchObject({ code: 'AI_UPSTREAM' })
+    expect(invalid.json.error.message).toMatch(/有效 JSON/)
 
     ai.chat.mockRejectedValueOnce(new Error(`boom ${KEY}`))
     const lab = await api('POST', '/api/labs', { courseId, topic: '测试实验', settings: SETTINGS })
-    expect(lab.status).toBe(400)
-    expect(lab.json.error).not.toContain(KEY)
+    expect(lab.status).toBe(502)
+    expect(lab.json.error.code).toBe('AI_UPSTREAM')
+    expect(lab.json.error.message).not.toContain(KEY)
 
     ai.testConnection.mockResolvedValueOnce({ ok: true, reply: '正常', modelLabel: '自定义 · test-model' })
     const tested = await api('POST', '/api/ai/test', { settings: SETTINGS })
     expect(tested.json).toMatchObject({ ok: true, reply: '正常' })
+
+    const missing = await api('POST', '/api/quiz/generate', { courseId: 99999, settings: SETTINGS })
+    expect(missing.status).toBe(404)
+    expect(missing.json.error).toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  test('请求校验统一返回错误码，非法输入不写入数据库', async () => {
+    const emptyTitle = await api('POST', '/api/courses', { title: '   ' })
+    expect(emptyTitle.status).toBe(400)
+    expect(emptyTitle.json.error.code).toBe('VALIDATION')
+
+    const badRating = await api('POST', '/api/lessons/176/review', { rating: 'unknown' })
+    expect(badRating.status).toBe(400)
+    expect(badRating.json.error.code).toBe('VALIDATION')
+
+    const badQuiz = await api('POST', '/api/quiz/submit', { courseId: 1, questions: [{ question: 'x', options: ['a'], answer: 9 }], answers: [] })
+    expect(badQuiz.status).toBe(400)
+    expect(badQuiz.json.error.code).toBe('VALIDATION')
+
+    const badLab = await api('POST', '/api/labs', { courseId: 1, topic: '', settings: SETTINGS })
+    expect(badLab.status).toBe(400)
+    expect(badLab.json.error.code).toBe('VALIDATION')
+
+    const badImport = await api('POST', '/api/import', { version: 2, tables: {} })
+    expect(badImport.status).toBe(400)
+    expect(badImport.json.error.code).toBe('VALIDATION')
+  })
+
+  test('辅助资源 CRUD 兼容：任务、目标、笔记、错题与导师清空', async () => {
+    const task = await api('POST', '/api/tasks', { title: '测试任务' })
+    await api('PATCH', `/api/tasks/${task.json.id}`, { done: true })
+    let st = (await api('GET', '/api/state')).json
+    expect(st.tasks.find((t: any) => t.id === task.json.id)).toMatchObject({ title: '测试任务', done: 1 })
+    await api('DELETE', `/api/tasks/${task.json.id}`)
+
+    const goal = await api('POST', '/api/goals', { title: '测试目标' })
+    await api('PATCH', `/api/goals/${goal.json.id}`, { done: true })
+    st = (await api('GET', '/api/state')).json
+    expect(st.goals.find((g: any) => g.id === goal.json.id)).toMatchObject({ done: 1 })
+    await api('DELETE', `/api/goals/${goal.json.id}`)
+
+    const note = await api('POST', '/api/notes', { title: '测试笔记', contentMd: '# 内容', tags: 'e2e', favorite: 0 })
+    expect(note.json.id).toBeTypeOf('number')
+    const notes = (await api('GET', '/api/notes')).json.notes
+    expect(notes.find((n: any) => n.id === note.json.id)).toMatchObject({ title: '测试笔记', favorite: 0 })
+    const updated = await api('POST', '/api/notes', { ...notes.find((n: any) => n.id === note.json.id), favorite: 1 })
+    expect(updated.json.id).toBe(note.json.id)
+    expect((await api('GET', '/api/notes')).json.notes[0]).toMatchObject({ id: note.json.id, favorite: 1 })
+    await api('DELETE', `/api/notes/${note.json.id}`)
+
+    const course = await api('POST', '/api/courses', { title: '错题测试课程' })
+    ai.chat.mockResolvedValueOnce('点评')
+    const submitted = await api('POST', '/api/quiz/submit', {
+      courseId: course.json.id,
+      questions: [{ question: '1+1=?', options: ['1', '2'], answer: 1 }],
+      answers: [0],
+      settings: SETTINGS,
+    })
+    expect(submitted.status).toBe(200)
+    st = (await api('GET', '/api/state')).json
+    const mistake = st.mistakes.find((m: any) => m.courseId === course.json.id)
+    expect(mistake).toBeTruthy()
+    await api('PATCH', `/api/mistakes/${mistake.id}`, { resolved: true })
+    st = (await api('GET', '/api/state')).json
+    expect(st.mistakes.find((m: any) => m.id === mistake.id)).toMatchObject({ resolved: 1 })
+    await api('DELETE', `/api/courses/${course.json.id}`)
+
+    await api('DELETE', '/api/tutor')
+    expect((await api('GET', '/api/tutor')).json.messages).toEqual([])
+  })
+
+  test('AI 导师流式输出：SSE 增量、结束事件并落库', async () => {
+    ai.streamChat.mockImplementationOnce(async function* () {
+      yield '你'
+      yield '好'
+    })
+    const res = await fetch(baseUrl + '/api/tutor/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: '打个招呼', settings: SETTINGS }),
+    })
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toContain('text/event-stream')
+    const text = await res.text()
+    expect(text).toContain('"delta":"你"')
+    expect(text).toContain('"delta":"好"')
+    expect(text).toContain('"done":true')
+    expect(text).toContain('"modelLabel":"自定义 · test-model"')
+
+    const history = await api('GET', '/api/tutor')
+    expect(history.json.messages.map((m: any) => [m.role, m.content])).toEqual([
+      ['user', '打个招呼'],
+      ['assistant', '你好'],
+    ])
+
+    ai.streamChat.mockImplementationOnce(async function* () {
+      yield* []
+      throw new Error(`stream failed ${KEY}`)
+    })
+    const failed = await fetch(baseUrl + '/api/tutor/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: '失败测试', settings: SETTINGS }),
+    })
+    const failedText = await failed.text()
+    expect(failedText).toContain('"error"')
+    expect(failedText).toContain('AI_UPSTREAM')
+    expect(failedText).not.toContain(KEY)
   })
 })

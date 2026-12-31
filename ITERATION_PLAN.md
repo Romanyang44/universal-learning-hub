@@ -4,7 +4,7 @@
 > 状态图例：`[ ]` 待办 · `[~]` 进行中 · `[x]` 完成 · `[!]` 已决策
 > 本文档是长期开发的正式技术依据。每个阶段完成后更新勾选状态与决策日志；未经确认不进入下一阶段。
 >
-> **当前状态：v2.1 路线图已冻结；P0（A/B/C/D）已完成；P1 尚未开始，等待确认后启动。**
+> **当前状态：v2.1 路线图已冻结；P0（A/B/C/D）与 P1 已完成；P2 尚未开始，等待确认后启动。**
 
 ## 0. 开发纪律
 
@@ -205,16 +205,16 @@ universal-learning-hub/
 
 进入条件：P0 退出。目标：现有目录内完成分层，不迁 monorepo。
 
-- [ ] 抽离纯 TS 核心到 `packages/core`（或先行目录后迁包）：models、srs、quiz、stats、markdown、errors、services。
-- [ ] 定义异步 `Repository` 接口（现有 SQL 搬入 `sqlite-node` 实现）；定义 `AiProvider`、`KeyStore` 接口；用 re-export 保持旧导入路径。
-- [ ] `packages/contracts`：DTO + zod 4 校验 + 统一错误码（`NOT_FOUND/VALIDATION/CONFLICT/AI_UPSTREAM/...`）；服务端与前端共享；补齐缺失校验（quiz 提交、courseId、labs 等）。
-- [ ] 拆分 `server/index.ts`：路由/中间件/校验 → 服务 → 仓储；提取配置（端口、数据目录）；统一错误响应 `{ error: { code, message } }`。
-- [ ] 拆分 `src/App.tsx` 为 views/components/hooks/lib API 客户端；引入 hash 路由（刷新、Android 返回键）；逐步替换 `any` 为契约类型。
-- [ ] `server/ai.ts` 重构为 openai-compatible provider；保留 JSON 模式失败降级。
-- [ ] P1 AI 范围仅限：统一 `AiProvider` 接口；保留现有模型接入能力（DeepSeek/通义/Kimi/GLM/OpenAI/OpenRouter/Ollama/自定义 Base URL，OpenAI 兼容协议、JSON 模式降级）；SSE 流式输出；停止生成（AbortController）；基础超时与统一错误提示；跨平台流式传输的小规模技术验证（Web/桌面/移动原生 HTTP 适配可行性）。
-- [ ] 延后项（P6 或明确需求时单独立项，P1 不建复杂抽象）：智能重试策略、完整模型能力声明、Token 用量统计、高级上下文管理、多模型任务分配；不默认打包本地大模型。
-- [ ] 个人数据配置化（profile），移除硬编码称呼。
-- [ ] 完成 `/api/*` 兼容性核对，现有 UI 无可见回归。
+- [x] 抽离纯 TS 核心到 `packages/core`（或先行目录后迁包）：models、srs、quiz、stats、markdown、errors、services。
+- [x] 定义异步 `Repository` 接口（现有 SQL 搬入 `sqlite-node` 实现）；定义 `AiProvider`、`KeyStore` 接口；用 re-export 保持旧导入路径。
+- [x] `packages/contracts`：DTO + zod 4 校验 + 统一错误码（`NOT_FOUND/VALIDATION/CONFLICT/AI_UPSTREAM/...`）；服务端与前端共享；补齐缺失校验（quiz 提交、courseId、labs 等）。
+- [x] 拆分 `server/index.ts`：路由/中间件/校验 → 服务 → 仓储；提取配置（端口、数据目录）；统一错误响应 `{ error: { code, message } }`。
+- [x] 拆分 `src/App.tsx` 为 views/components/hooks/lib API 客户端；引入 hash 路由（刷新、Android 返回键）；逐步替换 `any` 为契约类型。
+- [x] `server/ai.ts` 重构为 openai-compatible provider；保留 JSON 模式失败降级。
+- [x] P1 AI 范围仅限：统一 `AiProvider` 接口；保留现有模型接入能力（DeepSeek/通义/Kimi/GLM/OpenAI/OpenRouter/Ollama/自定义 Base URL，OpenAI 兼容协议、JSON 模式降级）；SSE 流式输出；停止生成（AbortController）；基础超时与统一错误提示；跨平台流式传输的小规模技术验证（Web/桌面/移动原生 HTTP 适配可行性）。
+- [x] 已确认延后（P6 或明确需求时单独立项，P1 不建复杂抽象）：智能重试策略、完整模型能力声明、Token 用量统计、高级上下文管理、多模型任务分配；不默认打包本地大模型。
+- [x] 个人数据配置化（profile），移除硬编码称呼。
+- [x] 完成 `/api/*` 兼容性核对，现有 UI 无可见回归。
 
 验收：逻辑集中于 core 且无平台 API 依赖；核心服务可脱离 Express 单测；流式在浏览器可用且可停止；旧功能回归通过；未提前实现延后项。
 
@@ -360,6 +360,11 @@ universal-learning-hub/
 | 2026-12-31 | P0-D：Express 4.22.3 → 5.3.0，`@types/express` → 5.0.6；`app.get('*')` 改为 Express 5 语法 `app.get('/{*splat}')` | Express 5 不再支持裸 `*` 通配路由（启动会抛 PathError）；其余中间件/错误处理与现有 `wrap()` 兼容；API 集成测试与 e2e 全绿 |
 | 2026-12-31 | P0-D：Vite 6.4.6 → 8.4.6、`@vitejs/plugin-react` 4.7.0 → 6.4.0、`tailwindcss`/`@tailwindcss/vite` → 4.3.5；`vite.config.ts` 无需改动 | 构建耗时约 1.3s → 0.25s，dev(5173)/preview(4173) 返回 200，e2e 全绿；`@tailwindcss/vite` 4.3.5 已声明支持 Vite 8 |
 | 2026-12-31 | P0-D：固定运行时 `.nvmrc`=24、`engines.node >=24`、`@types/node` 24.19.5、TypeScript 保持 5.9.x、`start.bat` 提示改 Node 24；lucide-react 仍 0.525、未引入 Hono | 与 Node 24 LTS 运行时和 CI 一致；TS 7 与 typescript-eslint 尚不兼容；lucide 1.x 与 Hono 按计划延后；`package-lock.json` 与声明一致，`npm audit --omit=dev` 为 0 |
+| 2027-01-01 | P1：纯 TS 核心放 `packages/core`（models/srs/quiz/stats/markdown/errors/ai 工具/sse/profile/接口），`packages/contracts` 引入 zod 4 做请求与 AI 输出校验；`src/lib/learning.ts`、`src/lib/markdown.ts`、`server/ai.ts` 用 re-export 保持旧导入路径；暂不迁 monorepo/npm workspaces | 满足核心无平台依赖、服务端与前端共享逻辑和校验；按路线图 P3 多端时再切 workspaces，避免提前建立包管理复杂度 |
+| 2027-01-01 | P1：异步 `Repository` 接口定义在 core，现有全部 SQL 搬到 `server/repository.ts`（sqlite-node 适配器）；`server/services.ts` 仅依赖 Repository/AiProvider 接口，可脱离 Express 单测；`server/app.ts` 只做路由、zod 校验与统一错误处理 `{ error: { code, message } }`；错误状态映射 400/404/409/502/500；`server/config.ts` 集中端口/数据目录/dist；请求中的 apiKey 仍对错误消息脱敏 | 分层后业务可独立测试，路由更薄；P3 再迁 `packages/sqlite-node`，P1 不建空包；统一错误对象会改变非 2xx 响应形状，前端 `api` 客户端已同步解析并保留兼容旧字符串错误的能力 |
+| 2027-01-01 | P1 AI：`server/ai-provider.ts` 实现 OpenAI 兼容 `AiProvider`（chat/stream/test/listModels），保留 JSON 模式失败降级；`POST /api/tutor/stream` 用 SSE 增量输出，客户端 AbortController 取消并传播到上游 fetch，服务端在完成或中止时保存已生成内容；120s 超时统一为 AI_UPSTREAM/VALIDATION；旧 `chat`/`listModels` 等导出保留 | 保留现有 DeepSeek/通义/Kimi/GLM/OpenAI/OpenRouter/Ollama/自定义接入与非流式 `/api/tutor` 兼容；仅实现 P1 范围内的流式/停止/错误处理，智能重试、能力声明、Token 统计等继续延后 |
+| 2027-01-01 | P1 跨平台流式小规模验证：浏览器端用 Playwright + 本机 mock 上游验证 SSE 增量、停止生成与不继续输出；Node 侧验证 provider SSE 解析、流式错误脱敏、中止后部分内容落库；桌面 Tauri 2 / 移动 Capacitor 9 未在本机运行验证，评估为 Tauri 需在 P3 验证 plugin-http/native fetch 的流式响应支持，CapacitorHttp 可能整体缓冲，P4 可评估 WebView fetch（CORS 受限）或原生 HTTP 插件 | 本阶段只做可行性与 Web/Node 实测，不提前引入桌面/移动依赖；剩余风险登记在风险表并在 P3/P4 先 Spike 再定稿 |
+| 2027-01-01 | P1 前端：`src/App.tsx` 拆分为 `views/`、`components/`、`hooks/`、`lib/`、`config/`；hash 路由（`#/home`、`#/courses`、`#/course/:id` 等）支持刷新与返回键；`WebKeyStore` 实现 `KeyStore` 接口；`profile.ts` 配置化首页称呼/副标题；前端业务代码 `any` 清零 | 结构可维护且保持现有视觉与交互；hash 路由无需服务端改动即可刷新/返回；Key 策略不变（默认内存，勾选才 localStorage）；称呼默认留空保持原有通用问候，避免个人信息进入仓库 |
 
 ## 17. 里程碑与版本规划
 

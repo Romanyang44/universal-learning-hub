@@ -11,8 +11,8 @@
 - **实验中心**：九段式实验（目标 / 原理 / 步骤 / 命令 / 预期结果 / 常见错误 / 排障 / 总结）、命令复制、安全守则、AI 生成实验
 - **知识库**：Markdown 编辑与预览、标签、收藏、搜索
 - **复习与测试**：间隔重复（1→3→7→15→30→60 天）、AI 出题判分、错题本
-- **AI 导师**：结合课程上下文对话，回复标注所用模型
-- **界面**：深色 / 浅色切换并记住选择，桌面侧栏 + 手机底栏
+- **AI 导师**：结合课程上下文对话，流式输出可随时停止，回复标注所用模型
+- **界面**：深色 / 浅色切换并记住选择，桌面侧栏 + 手机底栏；hash 路由支持刷新与返回
 
 ## 快速开始
 
@@ -54,9 +54,9 @@ npm run build          # 构建前端
 npm run test:e2e       # Playwright 冒烟测试
 ```
 
-- 测试使用独立的临时数据库目录，不会触碰 `data/learning-hub.db`，也不访问网络（AI 调用为桩）。
+- 测试使用独立的临时数据库目录，不会触碰 `data/learning-hub.db`，也不访问网络（AI 调用为桩）。流式 e2e 使用测试内启动的本机 mock 上游。
 - `npm run test:e2e` 默认复用本机已安装的 Google Chrome；未安装时执行 `npx playwright install chromium`，或在 CI 中自动安装并缓存。
-- 测试只覆盖高风险逻辑（SRS、判分、统计、迁移、备份恢复、AI 异常）与核心流程冒烟，不追求全项目覆盖率。
+- 测试覆盖高风险逻辑（SRS、判分、统计、迁移、备份恢复、AI 异常、流式与中止）与核心流程冒烟，不追求全项目覆盖率。
 
 ## 配置 AI（AI 功能需要）
 
@@ -67,6 +67,11 @@ AI 导师、生成讲解、出题、生成大纲都调用你自己配置的模�
 3. 点「测试连接」确认可用，再点「保存」。
 4. Key 默认只保存在本次会话内存，关闭或刷新页面后需重新填写；勾选「记住 API Key」才会写入浏览器 localStorage。Key 不写入数据库和项目文件。
 5. 支持 DeepSeek、通义千问、Kimi、智谱 GLM、OpenAI、OpenRouter、自定义 OpenAI 兼容接口，以及本机 Ollama（`http://localhost:11434/v1`，可不填 Key）。
+6. AI 输出为 OpenAI 兼容 SSE 流式；可通过 `POST /api/tutor/stream` 使用，非流式 `POST /api/tutor` 保留兼容。API 错误统一返回 `{ "error": { "code": "...", "message": "..." } }`。
+
+## 个性化配置
+
+首页称呼与副标题在 `packages/core/profile.ts` 的 `defaultProfile` 中配置（默认 `displayName` 为空，按时间段问候）；需要个人称呼时修改 `displayName` 即可。不要提交真实密钥或敏感个人信息。
 
 ## 数据与备份
 
@@ -83,18 +88,21 @@ AI 导师、生成讲解、出题、生成大纲都调用你自己配置的模�
 
 - 前端：React 19 + Vite 8 + TypeScript 5.9 + Tailwind CSS 4 + lucide-react 0.525
 - 后端：Express 5 + better-sqlite3 13 + 自管 SQL 迁移，`tsx` 直接运行 TypeScript
+- 契约与核心：Zod 4 + `packages/core` 纯 TS 核心 + `packages/contracts` 请求/输出校验
 - 开发检查：Vitest 5 + ESLint 10 + Prettier 3 + Playwright 1.66
 - 单端口 8787 同时托管前端静态资源和 `/api`
 
 ## 目录结构
 
 ```
-src/        前端源码（React）
-server/     后端源码（Express、数据库、AI 调用、种子数据）
-data/       SQLite 数据文件（已忽略，不入库）
-public/     静态资源
-dist/       前端构建产物（已忽略）
-start.bat   Windows 一键启动脚本
+packages/core/       纯 TS 核心（模型、SRS、判分、统计、Markdown、错误、接口、SSE、profile）
+packages/contracts/  Zod 请求校验与 AI 输出结构契约
+src/                 前端源码（React：views / components / hooks / lib / config）
+server/              后端源码（Express 路由、服务层、仓储、数据库、AI provider、种子数据）
+data/                SQLite 数据文件（已忽略，不入库）
+public/              静态资源
+dist/                前端构建产物（已忽略）
+start.bat            Windows 一键启动脚本
 ```
 
 ## 安全说明

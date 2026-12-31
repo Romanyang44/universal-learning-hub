@@ -11,5 +11,5 @@
     "target": "ES2022",
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "server", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["src", "server", "packages", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
 }
