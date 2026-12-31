@@ -87,4 +87,4 @@ start.bat   Windows 一键启动脚本
 
 ## License
 
-未指定。
+[MIT License](LICENSE) © 2026 Romanyang44
