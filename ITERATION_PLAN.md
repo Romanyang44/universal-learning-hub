@@ -152,7 +152,7 @@ universal-learning-hub/
 - [x] 完整密钥/凭据扫描（工作区 + Git 历史），仅输出脱敏路径与风险等级；复核 `.gitignore` 与环境变量使用。
 - [x] 复核 Markdown 渲染 XSS：保持“先转义后替换”；为 `renderMd` 写恶意输入测试；未来加链接时必须校验协议（仅 http/https/mailto），禁止 `javascript:`。
 - [x] 复核 AI 代理安全：`validateBaseUrl` 现允许任意 https 目标（本机 BYOK 可接受）；若服务端对外部署，加目标限制、超时、响应大小上限、限流，防止 SSRF/滥用；错误信息不回显 Key。
-- [x] 处理个人信息：将首页称呼/副标题与 `TUTOR_SYSTEM` 个人身份改为 profile 配置；清理 `seed-data.ts` 中个人记录文案为通用示例（保留课程/知识点/实验内容）。Git 历史改写与否由用户单独确认，默认不改。
+- [x] 处理个人信息：将首页称呼/副标题与 `TUTOR_SYSTEM` 个人身份改为 profile 配置；清理 `seed-data.ts` 中个人记录文案为通用示例（保留课程/知识点/实验内容）。Git 历史改写与否由用户单独确认，默认不改（2026-12-31 已确认并完成改写）。
 - [x] GitHub Actions：增加 `permissions: contents: read`；评估 Actions 固定 SHA；确保 CI 不注入秘密。
 - [x] Web 端 Key 策略：默认仅内存/会话保存，用户勾选“记住”才写 `localStorage`；明确提示风险。
 - [x] 检查日志与错误：确认无 Key/Token 输出；服务端错误日志规范。
@@ -344,7 +344,8 @@ universal-learning-hub/
 | 2026-12-31 | P0-A：CI 加 `permissions: contents: read`，Actions 暂不固定 SHA；Node 仍 22 | 最小权限先落地；无密钥/发布工作流时固定 SHA 维护成本大于收益；Node 24 在 P0-D 升级 |
 | 2026-12-31 | P0-A：安全测试先用 Node 内置 `node --test` + `tsx`，P0-C 再迁 Vitest | 不提前引入测试框架；当前测试零新依赖、可 `npm test` 运行 |
 | 2026-12-31 | P0-A：Web Key 默认仅内存，勾选“记住”才写 localStorage；旧版已持久化 Key 首次加载迁入内存并从 localStorage 清除 | 默认最小化明文留存；旧数据不残留；刷新丢失 Key 属预期 |
-| 2026-12-31 | P0-A：当前工作区个人文案改为通用示例（首页称呼/副标题、种子个人计划与学习记录）；TUTOR_SYSTEM 本无个人身份不改；Git 历史不改 | 历史改写需单独确认；README 中 GitHub 用户名/版权保留 |
+| 2026-12-31 | P0-A：当前工作区个人文案改为通用示例（首页称呼/副标题、种子个人计划与学习记录）；TUTOR_SYSTEM 本无个人身份不改；Git 历史经单独确认后已改写 | 历史改写需单独确认（已于当日确认执行，见下行）；README 中 GitHub 用户名/版权与 Git 作者元数据保留 |
+| 2026-12-31 | 改写 Git 历史：过滤所有旧提交中的称呼与个人学习记录文案；删除 `refs/original`、清空 reflog 并 gc；移除本地 `origin/main` 跟踪引用（未推送） | 本地旧对象已不可达；全部历史提交哈希变化；远端仓库替换需用户确认后 `git push --force`（或 `--force-with-lease`），在此之前远端仍含旧历史 |
 
 ## 17. 里程碑与版本规划
 
