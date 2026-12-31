@@ -18,7 +18,7 @@
 
 ### 方式一：一键脚本（Windows）
 
-1. 安装 [Node.js](https://nodejs.org) 22 或更高版本（推荐 24 LTS）。
+1. 安装 [Node.js](https://nodejs.org) 24 LTS 或更高版本（项目 `engines.node >= 24`，`.nvmrc` 固定 24）。
 2. 克隆或下载本仓库。
 3. 双击 `start.bat`：首次会自动安装依赖、构建前端，然后启动并打开浏览器。
 4. 访问 http://127.0.0.1:8787 ，关闭命令行窗口即停止服务。
@@ -41,6 +41,22 @@ npm start
 npm start        # 后端 + 已构建前端，端口 8787
 npm run dev      # Vite 开发服务器，端口 5173，/api 代理到 8787
 ```
+
+### 检查与测试
+
+```bash
+npm run typecheck      # TypeScript 类型检查
+npm run lint           # ESLint
+npm run format:check   # Prettier 格式检查（npm run format 自动格式化）
+npm test               # Vitest 单元 / 数据库 / API 集成测试（使用临时数据库）
+npm run test:coverage  # 生成测试覆盖率报告
+npm run build          # 构建前端
+npm run test:e2e       # Playwright 冒烟测试
+```
+
+- 测试使用独立的临时数据库目录，不会触碰 `data/learning-hub.db`，也不访问网络（AI 调用为桩）。
+- `npm run test:e2e` 默认复用本机已安装的 Google Chrome；未安装时执行 `npx playwright install chromium`，或在 CI 中自动安装并缓存。
+- 测试只覆盖高风险逻辑（SRS、判分、统计、迁移、备份恢复、AI 异常）与核心流程冒烟，不追求全项目覆盖率。
 
 ## 配置 AI（AI 功能需要）
 
@@ -65,8 +81,9 @@ AI 导师、生成讲解、出题、生成大纲都调用你自己配置的模�
 
 ## 技术栈
 
-- 前端：React 19 + Vite 6 + TypeScript + Tailwind CSS 4 + lucide-react
-- 后端：Express 4 + better-sqlite3 + 自管 SQL 迁移，`tsx` 直接运行 TypeScript
+- 前端：React 19 + Vite 8 + TypeScript 5.9 + Tailwind CSS 4 + lucide-react 0.525
+- 后端：Express 5 + better-sqlite3 13 + 自管 SQL 迁移，`tsx` 直接运行 TypeScript
+- 开发检查：Vitest 5 + ESLint 10 + Prettier 3 + Playwright 1.66
 - 单端口 8787 同时托管前端静态资源和 `/api`
 
 ## 目录结构

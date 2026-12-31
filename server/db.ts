@@ -9,13 +9,25 @@ export const legacyBackup = opened.legacyBackup
 export const dbPath = opened.dbPath
 export const sqlite = opened.sqlite
 export { now, backupTo, restoreBackup }
-export function exportData() { return exportJson(sqlite) }
-export function importData(data: unknown) { return importJson(sqlite, data) }
+export function exportData() {
+  return exportJson(sqlite)
+}
+export function importData(data: unknown) {
+  return importJson(sqlite, data)
+}
 
-export function seedIfEmpty() { return seedDb(sqlite) }
-export function insert(table: string, values: Record<string, unknown>) { return insertRow(sqlite, table, values) }
-export function update(table: string, id: number | string, values: Record<string, unknown>) { return updateRow(sqlite, table, id, values) }
-export function counts() { return countRows(sqlite) }
+export function seedIfEmpty() {
+  return seedDb(sqlite)
+}
+export function insert(table: string, values: Record<string, unknown>) {
+  return insertRow(sqlite, table, values)
+}
+export function update(table: string, id: number | string, values: Record<string, unknown>) {
+  return updateRow(sqlite, table, id, values)
+}
+export function counts() {
+  return countRows(sqlite)
+}
 
 export function logActivity(courseId: number | null, kind: string, label: string) {
   return insert('activity', { course_id: courseId, kind, label })

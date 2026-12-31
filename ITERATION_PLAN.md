@@ -4,7 +4,7 @@
 > 状态图例：`[ ]` 待办 · `[~]` 进行中 · `[x]` 完成 · `[!]` 已决策
 > 本文档是长期开发的正式技术依据。每个阶段完成后更新勾选状态与决策日志；未经确认不进入下一阶段。
 >
-> **当前状态：v2.1 路线图已冻结；P0-A、P0-B 已完成；P0-C 尚未开始，等待确认后启动。**
+> **当前状态：v2.1 路线图已冻结；P0（A/B/C/D）已完成；P1 尚未开始，等待确认后启动。**
 
 ## 0. 开发纪律
 
@@ -176,14 +176,14 @@ universal-learning-hub/
 
 ### P0-C 测试与工程质量
 
-- [ ] 引入 Vitest 5（Node 24 满足）；配置测试环境与临时库夹具。
-- [ ] 单元测试重点：SRS 复习算法（四档评分/步进/时间计算）、判分逻辑、学习统计（本周/待复习/完成率）、`extractJson`、`renderMd`（含 XSS）。
-- [ ] API 集成测试：建课（含大纲失败分支）→ 加阶段/知识点 → 完成 → 复习评分 → 出题/提交 → 错题 → 删除课程级联；AI 调用用桩替代，覆盖异常/超时/无效 JSON。
-- [ ] 数据库测试：迁移从零初始化、种子幂等、备份恢复、外键与事务。
-- [ ] 引入 ESLint 10 + typescript-eslint 8.79（TypeScript 保持 5.9.x）+ Prettier 格式规范；补齐 `lint`、`format:check`、`test` 脚本。
-- [ ] Playwright 核心流程冒烟：启动、加载首页、建课、打开知识点、复习入口、主题切换、模型设置弹窗；CI 缓存浏览器。
-- [ ] CI 更新：Node 24、`npm ci`、`typecheck`、`lint`、`test`、`build`；后续加 Windows/Android 构建任务。
-- [ ] 覆盖率策略：不追求全项目 70%；SRS/判分/统计/迁移/备份/事务等高风险逻辑充分覆盖，普通 UI 用冒烟测试。
+- [x] 引入 Vitest 5（Node 24 满足）；配置测试环境与临时库夹具。
+- [x] 单元测试重点：SRS 复习算法（四档评分/步进/时间计算）、判分逻辑、学习统计（本周/待复习/完成率）、`extractJson`、`renderMd`（含 XSS）。
+- [x] API 集成测试：建课（含大纲失败分支）→ 加阶段/知识点 → 完成 → 复习评分 → 出题/提交 → 错题 → 删除课程级联；AI 调用用桩替代，覆盖异常/超时/无效 JSON。
+- [x] 数据库测试：迁移从零初始化、种子幂等、备份恢复、外键与事务。
+- [x] 引入 ESLint 10 + typescript-eslint 8.79（TypeScript 保持 5.9.x）+ Prettier 格式规范；补齐 `lint`、`format:check`、`test` 脚本。
+- [x] Playwright 核心流程冒烟：启动、加载首页、建课、打开知识点、复习入口、主题切换、模型设置弹窗；CI 缓存浏览器。
+- [x] CI 更新：Node 24、`npm ci`、`typecheck`、`lint`、`test`、`build`；后续加 Windows/Android 构建任务。
+- [x] 覆盖率策略：不追求全项目 70%；SRS/判分/统计/迁移/备份/事务等高风险逻辑充分覆盖，普通 UI 用冒烟测试。
 
 验收：所有脚本在本地与 CI 通过；测试可并行/隔离，不依赖真实数据库与网络；失败用例可复现。
 
@@ -191,13 +191,13 @@ universal-learning-hub/
 
 原则：一次一个主要升级，独立提交、独立验证、记录结果；不使用预发布版本。
 
-- [ ] 固定项目运行时：`.nvmrc` = 24、`engines.node` = `>=24`；CI 改 Node 24；不修改全局环境。
-- [ ] 移除 `drizzle-orm` 依赖、`server/schema.ts` 与未使用的 `db` 导出；确认无引用；`npm audit --omit=dev` 清零。
-- [ ] 升级 `better-sqlite3` 11.10 → 13.2.0；验证 Node 24 安装、WAL、backup、迁移测试。
-- [ ] 升级 Express 4.22 → 5.3.0：处理通配路由（`app.get('*')` 改为 Express 5 语法）、错误处理与中间件差异；回归 API 集成测试。
-- [ ] 升级 Vite 6.4 → 8.4.6、`@vitejs/plugin-react` 4.7 → 6.4、`@tailwindcss/vite` 4.3.5；验证 dev/build/预览；记录配置变更。
-- [ ] 统一 npm scripts；确认 `package-lock.json` 与声明一致；README 更新环境要求。
-- [ ] 暂不升级：TypeScript 7（等 typescript-eslint 支持）、`lucide-react` 1.x（单独立项）；Hono 不引入。
+- [x] 固定项目运行时：`.nvmrc` = 24、`engines.node` = `>=24`；CI 改 Node 24；不修改全局环境。
+- [x] 移除 `drizzle-orm` 依赖、`server/schema.ts` 与未使用的 `db` 导出；确认无引用；`npm audit --omit=dev` 清零。
+- [x] 升级 `better-sqlite3` 11.10 → 13.2.0；验证 Node 24 安装、WAL、backup、迁移测试。
+- [x] 升级 Express 4.22 → 5.3.0：处理通配路由（`app.get('*')` 改为 Express 5 语法）、错误处理与中间件差异；回归 API 集成测试。
+- [x] 升级 Vite 6.4 → 8.4.6、`@vitejs/plugin-react` 4.7 → 6.4、`@tailwindcss/vite` 4.3.5；验证 dev/build/预览；记录配置变更。
+- [x] 统一 npm scripts；确认 `package-lock.json` 与声明一致；README 更新环境要求。
+- [x] 暂不升级：TypeScript 7（等 typescript-eslint 支持）、`lucide-react` 1.x（单独立项）；Hono 不引入。
 
 验收：升级后 `typecheck`/`lint`/`test`/`build` 全绿；应用手工冒烟正常；每一项升级有提交记录与原因；可逐项回滚。
 
@@ -353,6 +353,13 @@ universal-learning-hub/
 | 2026-12-31 | 改写 Git 历史：过滤所有旧提交中的称呼与个人学习记录文案；删除 `refs/original`、清空 reflog 并 gc；移除本地 `origin/main` 跟踪引用（未推送） | 本地旧对象已不可达；全部历史提交哈希变化；远端仓库替换需用户确认后 `git push --force`（或 `--force-with-lease`），在此之前远端仍含旧历史 |
 | 2026-12-31 | 审核修复：`redactKey` 仅替换长度 ≥4 的 key，上游非字符串 `error.message` 回退为响应文本；模型展示改按已保存的 `model` 判断；`engines.node` 暂定 `>=22`（P0-D 再升 24 + `.nvmrc`）；`.gitignore` 放行 `.env.example` 与 `data/backups/` | 修复 P0-A 引入的刷新后“未配置模型”误判与上游错误消息可能触发 `split` 的类型错误；依赖 better-sqlite3@13 要求 Node ≥22 |
 | 2026-12-31 | `POST /api/import` 导入前自动在线备份到 `data/backups/before-import-<时间戳>.db` 并在响应返回路径；启动时如发生旧库改名则打印备份路径；仓库暂不提供恢复 API | 导入为破坏性操作，自动备份降低误导入丢数据风险；恢复仍需停服手工操作，避免运行中替换数据库文件 |
+| 2026-12-31 | P0-C：从 `node --test` 迁移到 Vitest 5；SRS/判分/统计抽到 `src/lib/learning.ts` 供前后端共用并单测；`server/app.ts` 导出 `createApp()` 以便集成测试注入临时库，`server/index.ts` 仅做启动 | 复用同一份业务逻辑，避免测试针对副本；集成测试用临时 `ULH_DATA_DIR` 并通过 `vi.mock` 替换 AI 调用，不访问网络与真实数据库 |
+| 2026-12-31 | P0-C：ESLint 10 flat config + typescript-eslint 8.79 + Prettier；对现有代码全量 Prettier 格式化；关闭 `no-explicit-any`（存量代码大量 any，P1 随契约类型逐步替换） | 先建立可执行的 `lint`/`format:check` 基线；`no-empty` 允许空 catch（AI JSON 解析等容错分支）；一次性机械格式化避免后续混合风格 |
+| 2026-12-31 | P0-C：Playwright 冒烟本地默认复用系统 Chrome（`channel: 'chrome'`），CI 安装并缓存官方 Chromium；关闭按钮补 `aria-label="关闭"` 便于测试与可访问性 | Playwright 官方 CDN 下载 300MB+ 缓慢；Windows 本机已有 Chrome，CI 无系统浏览器再缓存安装；仅加一个无障碍属性，不改业务行为 |
+| 2026-12-31 | P0-C：CI 升 Node 24，补 `lint`/`format:check`/`test`/`build`/Playwright e2e（缓存浏览器）；覆盖率仅统计高风险逻辑文件（learning/markdown/ai/db-core/app），不设全项目 70% 阈值 | 测试验收以高风险逻辑与核心冒烟为准，避免为普通 UI 追求覆盖率数字；`.nvmrc`/`engines` 升 24 留待 P0-D 一并处理 |
+| 2026-12-31 | P0-D：Express 4.22.3 → 5.3.0，`@types/express` → 5.0.6；`app.get('*')` 改为 Express 5 语法 `app.get('/{*splat}')` | Express 5 不再支持裸 `*` 通配路由（启动会抛 PathError）；其余中间件/错误处理与现有 `wrap()` 兼容；API 集成测试与 e2e 全绿 |
+| 2026-12-31 | P0-D：Vite 6.4.6 → 8.4.6、`@vitejs/plugin-react` 4.7.0 → 6.4.0、`tailwindcss`/`@tailwindcss/vite` → 4.3.5；`vite.config.ts` 无需改动 | 构建耗时约 1.3s → 0.25s，dev(5173)/preview(4173) 返回 200，e2e 全绿；`@tailwindcss/vite` 4.3.5 已声明支持 Vite 8 |
+| 2026-12-31 | P0-D：固定运行时 `.nvmrc`=24、`engines.node >=24`、`@types/node` 24.19.5、TypeScript 保持 5.9.x、`start.bat` 提示改 Node 24；lucide-react 仍 0.525、未引入 Hono | 与 Node 24 LTS 运行时和 CI 一致；TS 7 与 typescript-eslint 尚不兼容；lucide 1.x 与 Hono 按计划延后；`package-lock.json` 与声明一致，`npm audit --omit=dev` 为 0 |
 
 ## 17. 里程碑与版本规划
 

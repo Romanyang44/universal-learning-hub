@@ -1,4 +1,9 @@
-export interface ModelSettings { provider?: string; baseUrl?: string; model?: string; apiKey?: string }
+export interface ModelSettings {
+  provider?: string
+  baseUrl?: string
+  model?: string
+  apiKey?: string
+}
 export function redactKey(msg: string, apiKey?: unknown) {
   const key = typeof apiKey === 'string' ? apiKey : ''
   return key.length >= 4 ? msg.split(key).join('***') : msg
@@ -8,10 +13,13 @@ export const TUTOR_SYSTEM = `你是一位耐心的 AI 导师。用简体中文�
 export function validateBaseUrl(raw?: string): string {
   if (!raw) throw new Error('还没有配置模型：请先在 AI 导师页点模型按钮，填入你自己的 API Key 并保存。')
   let u: URL
-  try { u = new URL(raw) } catch { throw new Error('接口地址格式不对，请检查 Base URL。') }
+  try {
+    u = new URL(raw)
+  } catch {
+    throw new Error('接口地址格式不对，请检查 Base URL。')
+  }
   const local = ['localhost', '127.0.0.1', '::1'].includes(u.hostname)
-  if (u.protocol !== 'https:' && !(local && u.protocol === 'http:'))
-    throw new Error('接口地址必须是 https（本机 Ollama 可用 http://localhost）。')
+  if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) throw new Error('接口地址必须是 https（本机 Ollama 可用 http://localhost）。')
   return raw.replace(/\/+$/, '')
 }
 function endpoint(base: string, path: string) {
@@ -19,17 +27,22 @@ function endpoint(base: string, path: string) {
 }
 async function call(settings: ModelSettings, path: string, init: RequestInit) {
   const base = validateBaseUrl(settings.baseUrl)
-  if (!settings.apiKey && !base.includes('localhost') && !base.includes('127.0.0.1'))
-    throw new Error('还没有填 API Key：请先在 AI 导师页点模型按钮，填入你自己的 API Key 并保存。')
+  if (!settings.apiKey && !base.includes('localhost') && !base.includes('127.0.0.1')) throw new Error('还没有填 API Key：请先在 AI 导师页点模型按钮，填入你自己的 API Key 并保存。')
   let res: Response
   try {
-    res = await fetch(endpoint(base, path), { ...init, signal: AbortSignal.timeout(120000), headers: { 'Content-Type': 'application/json', ...(settings.apiKey ? { Authorization: `Bearer ${settings.apiKey}` } : {}), ...(init.headers || {}) } })
+    res = await fetch(endpoint(base, path), {
+      ...init,
+      signal: AbortSignal.timeout(120000),
+      headers: { 'Content-Type': 'application/json', ...(settings.apiKey ? { Authorization: `Bearer ${settings.apiKey}` } : {}), ...(init.headers || {}) },
+    })
   } catch (e: any) {
-    throw new Error(redactKey(`连不上模型接口（${base}）：${e?.cause?.message || e?.message || '网络错误'}。请检查地址、网络，或本机 Ollama 是否已启动。`, settings.apiKey))
+    throw new Error(redactKey(`连不上模型接口（${base}）：${e?.cause?.message || e?.message || '网络错误'}。请检查地址、网络，或本机 Ollama 是否已启动。`, settings.apiKey), { cause: e })
   }
   const text = await res.text()
   let json: any = null
-  try { json = JSON.parse(text) } catch {}
+  try {
+    json = JSON.parse(text)
+  } catch {}
   if (!res.ok) {
     const rawMsg = typeof json?.error?.message === 'string' ? json.error.message : text.slice(0, 300)
     const msg = redactKey(rawMsg, settings.apiKey)
@@ -50,14 +63,21 @@ export async function chat(settings: ModelSettings, messages: { role: string; co
     if (!c) throw new Error('模型没有返回内容，请重试。')
     return c
   } catch (e: any) {
-    if (jsonMode && /response_format|json/i.test(e.message)) { delete body.response_format; const j = await call(settings, '/chat/completions', { method: 'POST', body: JSON.stringify(body) }); return j?.choices?.[0]?.message?.content || '' }
+    if (jsonMode && /response_format|json/i.test(e.message)) {
+      delete body.response_format
+      const j = await call(settings, '/chat/completions', { method: 'POST', body: JSON.stringify(body) })
+      return j?.choices?.[0]?.message?.content || ''
+    }
     throw e
   }
 }
 export function extractJson(s: string): any {
   const cleaned = s.replace(/```json|```/g, '').trim()
-  try { return JSON.parse(cleaned) } catch {}
-  const a = cleaned.indexOf('{'), b = cleaned.lastIndexOf('}')
+  try {
+    return JSON.parse(cleaned)
+  } catch {}
+  const a = cleaned.indexOf('{'),
+    b = cleaned.lastIndexOf('}')
   if (a >= 0 && b > a) return JSON.parse(cleaned.slice(a, b + 1))
   throw new Error('模型返回的不是有效 JSON，请重试一次。')
 }
@@ -69,4 +89,6 @@ export async function listModels(settings: ModelSettings) {
   const j = await call(settings, '/models', { method: 'GET' })
   return { models: (j?.data || []).map((m: any) => m.id).filter(Boolean) }
 }
-export function label(s: ModelSettings) { return s.provider && s.model ? `${s.provider} · ${s.model}` : (s.model || '未配置模型') }
+export function label(s: ModelSettings) {
+  return s.provider && s.model ? `${s.provider} · ${s.model}` : s.model || '未配置模型'
+}
