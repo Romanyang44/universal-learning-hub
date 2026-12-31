@@ -12,11 +12,9 @@ if not exist node_modules (
   call npm install
   if errorlevel 1 ( echo 依赖安装失败，请检查网络后重试。 & pause & exit /b 1 )
 )
-if not exist dist (
-  echo 正在构建前端...
-  call npm run build
-  if errorlevel 1 ( echo 构建失败。 & pause & exit /b 1 )
-)
+echo 正在构建前端...
+call npm run build
+if errorlevel 1 ( echo 构建失败。 & pause & exit /b 1 )
 echo.
 echo 启动中，浏览器打开 http://127.0.0.1:8787
 echo 关闭此窗口即停止服务。

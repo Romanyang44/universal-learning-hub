@@ -61,7 +61,7 @@ app.post('/api/courses', wrap(async (req: any) => {
   return { id, outlineGenerated, outlineError }
 }))
 app.patch('/api/courses/:id', wrap((req: any) => { const { title, category, description, goal, status } = req.body; run('UPDATE courses SET title=COALESCE(?,title),category=COALESCE(?,category),description=COALESCE(?,description),goal=COALESCE(?,goal),status=COALESCE(?,status) WHERE id=?', title ?? null, category ?? null, description ?? null, goal ?? null, status ?? null, req.params.id); return { ok: true } }))
-app.delete('/api/courses/:id', wrap((req: any) => { const id = req.params.id; for (const t of ['lessons', 'stages', 'labs', 'notes', 'mistakes', 'quiz_attempts', 'tutor_messages']) run(`DELETE FROM ${t} WHERE course_id=?`, id); run('DELETE FROM courses WHERE id=?', id); return { ok: true } }))
+app.delete('/api/courses/:id', wrap((req: any) => { const id = req.params.id; for (const t of ['lessons', 'stages', 'labs', 'notes', 'mistakes', 'quiz_attempts', 'tutor_messages', 'activity']) run(`DELETE FROM ${t} WHERE course_id=?`, id); run('DELETE FROM courses WHERE id=?', id); return { ok: true } }))
 app.post('/api/courses/:id/stages', wrap((req: any) => ({ id: Number(run('INSERT INTO stages(course_id,title,sort) VALUES (?,?,?)', req.params.id, req.body.title, 99).lastInsertRowid) })))
 app.post('/api/stages/:id/lessons', wrap((req: any) => { const st = one('SELECT * FROM stages WHERE id=?', req.params.id); return { id: Number(run('INSERT INTO lessons(course_id,stage_id,title,status,sort) VALUES (?,?,?,?,99)', st.course_id, st.id, req.body.title, 'todo').lastInsertRowid) } }))
 
@@ -95,7 +95,7 @@ app.post('/api/lessons/:id/review', wrap((req: any) => {
 app.get('/api/labs/:id', wrap((req: any) => { const l = one('SELECT b.*,c.title course_title FROM labs b JOIN courses c ON c.id=b.course_id WHERE b.id=?', req.params.id); if (!l) throw new Error('实验不存在'); return camelize(l) }))
 app.patch('/api/labs/:id', wrap((req: any) => { run('UPDATE labs SET status=? WHERE id=?', req.body.status, req.params.id); const l = one('SELECT * FROM labs WHERE id=?', req.params.id); if (req.body.status === 'done') logActivity(l.course_id, 'lab', `完成实验《${l.title}》`); return { ok: true } }))
 app.post('/api/labs', wrap(async (req: any) => {
-  const { courseId, topic, settings } = req.body; const c = one('SELECT * FROM courses WHERE id=?', courseId)
+  const { courseId, topic, settings } = req.body; const c = one('SELECT * FROM courses WHERE id=?', courseId); if (!c) throw new Error('课程不存在')
   const txt = await chat(settings, [{ role: 'system', content: TUTOR_SYSTEM }, { role: 'user', content: `为课程《${c.title}》设计一个实验，主题：${topic}。只输出JSON：{"title":"","objective":"","environment":"Ubuntu 24.04（优先虚拟机）","principle":"","stepsMd":"1. ...\\n2. ...","commands":"命令每行一条","expected":"","commonErrors":"","troubleshooting":"","summary":""}。summary末尾加安全提醒：实验优先虚拟机，删除/分区/格式化/改系统配置先确认风险，网络实验仅限本人拥有或已获授权环境。` }], true)
   const d = extractJson(txt)
   const id = Number(run('INSERT INTO labs(course_id,title,objective,environment,principle,steps_md,commands,expected,common_errors,troubleshooting,summary,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', courseId, d.title || topic, d.objective || '', d.environment || '', d.principle || '', d.stepsMd || '', d.commands || '', d.expected || '', d.commonErrors || '', d.troubleshooting || '', d.summary || '', 'todo').lastInsertRowid)
@@ -119,10 +119,12 @@ app.post('/api/tutor', wrap(async (req: any) => {
   const { courseId, message, settings } = req.body
   const c = courseId ? one('SELECT * FROM courses WHERE id=?', courseId) : null
   const history = q('SELECT role,content FROM tutor_messages WHERE (? IS NULL OR course_id=?) ORDER BY id DESC LIMIT 20', courseId || null, courseId || null).reverse()
-  run('INSERT INTO tutor_messages(course_id,role,content,created_at) VALUES (?,?,?,?)', courseId ?? null, 'user', message, now())
   const reply = await chat(settings, [{ role: 'system', content: TUTOR_SYSTEM + (c ? `\n当前课程：《${c.title}》，目标：${c.goal}` : '') }, ...history, { role: 'user', content: message }])
   const ml = label(settings)
-  run('INSERT INTO tutor_messages(course_id,role,content,model_label,created_at) VALUES (?,?,?,?,?)', courseId ?? null, 'assistant', reply, ml, now())
+  sqlite.transaction(() => {
+    run('INSERT INTO tutor_messages(course_id,role,content,created_at) VALUES (?,?,?,?)', courseId ?? null, 'user', message, now())
+    run('INSERT INTO tutor_messages(course_id,role,content,model_label,created_at) VALUES (?,?,?,?,?)', courseId ?? null, 'assistant', reply, ml, now())
+  })()
   logActivity(courseId ?? null, 'tutor', 'AI 导师对话')
   return { reply, modelLabel: ml }
 }))
