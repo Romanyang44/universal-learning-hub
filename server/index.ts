@@ -3,7 +3,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { sqlite, seedIfEmpty, now, logActivity, counts, dbPath } from './db'
-import { chat, extractJson, testConnection, listModels, label, TUTOR_SYSTEM } from './ai'
+import { chat, extractJson, testConnection, listModels, label, redactKey, TUTOR_SYSTEM } from './ai'
 
 seedIfEmpty()
 const app = express()
@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const q = (sql: string, ...p: any[]) => sqlite.prepare(sql).all(...p) as any[]
 const one = (sql: string, ...p: any[]) => sqlite.prepare(sql).get(...p) as any
 const run = (sql: string, ...p: any[]) => sqlite.prepare(sql).run(...p)
-const wrap = (fn: any) => async (req: any, res: any) => { try { res.json(await fn(req)) } catch (e: any) { res.status(400).json({ error: e.message || '出错了' }) } }
+const wrap = (fn: any) => async (req: any, res: any) => { try { res.json(await fn(req)) } catch (e: any) { res.status(400).json({ error: redactKey(String(e?.message || '出错了'), req.body?.settings?.apiKey) }) } }
 
 function state() {
   const courses = q('SELECT * FROM courses ORDER BY id').map((c: any) => {

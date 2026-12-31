@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Home, BookOpen, FlaskConical, Library, RefreshCw, Bot, Sun, Moon, Search, Plus, Star, Trash2, Copy, Check, ChevronLeft, Send, Settings2, Archive, ArchiveRestore, Pencil, Target, ListTodo, X } from 'lucide-react'
+import { renderMd } from './lib/markdown'
 
 type Any = any
 const api = async (path: string, opts: Any = {}) => {
@@ -18,36 +19,33 @@ const PRESETS = [
   { provider: 'Ollama 本机', baseUrl: 'http://localhost:11434/v1', model: 'qwen3.5:9b' },
   { provider: '自定义', baseUrl: '', model: '' },
 ]
+const REMEMBER_KEY = 'ulh-model-api-key'
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('ulh-model-settings') || 'null')
+    const remembered = localStorage.getItem(REMEMBER_KEY) || ''
+    if (saved && 'apiKey' in saved) {
+      const { apiKey, ...rest } = saved
+      localStorage.setItem('ulh-model-settings', JSON.stringify(rest))
+      return { ...rest, apiKey: remembered || apiKey || '' }
+    }
+    return { ...(saved || PRESETS[0]), apiKey: remembered }
+  } catch { return { ...PRESETS[0], apiKey: '' } }
+}
 function useSettings() {
-  const [s, setS] = useState<Any>(() => { try { return JSON.parse(localStorage.getItem('ulh-model-settings') || 'null') || { ...PRESETS[0], apiKey: '' } } catch { return { ...PRESETS[0], apiKey: '' } } })
-  const save = (v: Any) => { setS(v); localStorage.setItem('ulh-model-settings', JSON.stringify(v)) }
+  const [s, setS] = useState<Any>(loadSettings)
+  const save = (v: Any, remember: boolean) => {
+    setS(v)
+    const { apiKey, ...rest } = v
+    localStorage.setItem('ulh-model-settings', JSON.stringify(rest))
+    if (remember && apiKey) localStorage.setItem(REMEMBER_KEY, apiKey)
+    else localStorage.removeItem(REMEMBER_KEY)
+  }
   return [s, save] as const
 }
 function Md({ text }: { text: string }) {
   const html = useMemo(() => renderMd(text || ''), [text])
   return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
-}
-function esc(s: string) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }
-function inline(s: string) {
-  return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>')
-}
-function renderMd(src: string) {
-  const lines = src.split('\n'); let out = '', inCode = false, code = '', list: string | null = null, table: string[][] = []
-  const flushTable = () => { if (!table.length) return; const [h, ...rows] = table; out += '<table><tr>' + h.map(c => `<th>${inline(c)}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</table>'; table = [] }
-  const closeList = () => { if (list) { out += `</${list}>`; list = null } }
-  for (const line of lines) {
-    if (line.startsWith('```')) { if (inCode) { out += `<pre><code>${esc(code)}</code></pre>`; code = ''; inCode = false } else { flushTable(); closeList(); inCode = true } continue }
-    if (inCode) { code += line + '\n'; continue }
-    if (/^\|.*\|$/.test(line.trim())) { if (/^\|[\s:|-]+\|$/.test(line.trim())) continue; table.push(line.trim().slice(1, -1).split('|').map(c => c.trim())); continue } else flushTable()
-    const h = line.match(/^(#{1,4})\s+(.*)/); if (h) { closeList(); out += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`; continue }
-    if (/^\s*[-*]\s+/.test(line)) { if (list !== 'ul') { closeList(); out += '<ul>'; list = 'ul' } out += `<li>${inline(line.replace(/^\s*[-*]\s+/, ''))}</li>`; continue }
-    if (/^\s*\d+\.\s+/.test(line)) { if (list !== 'ol') { closeList(); out += '<ol>'; list = 'ol' } out += `<li>${inline(line.replace(/^\s*\d+\.\s+/, ''))}</li>`; continue }
-    closeList()
-    if (/^>\s?/.test(line)) { out += `<blockquote>${inline(line.replace(/^>\s?/, ''))}</blockquote>`; continue }
-    if (line.trim()) out += `<p>${inline(line)}</p>`
-  }
-  if (inCode) out += `<pre><code>${esc(code)}</code></pre>`
-  flushTable(); closeList(); return out
 }
 function Ring({ pct, color }: { pct: number; color: string }) {
   const r = 26, c = 2 * Math.PI * r
@@ -108,12 +106,12 @@ export default function App() {
 }
 
 function ModelModal({ settings, save, close }: Any) {
-  const [s, setS] = useState({ ...settings }); const [msg, setMsg] = useState(''); const [models, setModels] = useState<string[]>([]); const [busy, setBusy] = useState(false)
+  const [s, setS] = useState({ ...settings }); const [msg, setMsg] = useState(''); const [models, setModels] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [remember, setRemember] = useState(() => !!localStorage.getItem(REMEMBER_KEY))
   const act = async (fn: () => Promise<string>) => { setBusy(true); setMsg(''); try { setMsg(await fn()) } catch (e: Any) { setMsg(e.message) } setBusy(false) }
   return <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,.55)' }}>
     <div className="card p-6 w-full max-w-md max-h-[90vh] overflow-auto">
       <div className="flex justify-between items-center mb-4"><h2 className="font-bold text-lg">AI 模型设置</h2><button onClick={close}><X /></button></div>
-      <p className="muted text-sm mb-4">独立版没有内置模型，AI 功能走你自己的 API。Key 只存在本机浏览器 localStorage，调用时转发、不落库。</p>
+      <p className="muted text-sm mb-4">独立版没有内置模型，AI 功能走你自己的 API。Key 默认只存在本次会话内存，勾选“记住”才写入本机浏览器 localStorage；调用时转发、不落库。</p>
       <label className="text-sm muted">服务商</label>
       <select className="input mb-3" value={s.provider} onChange={e => { const p = PRESETS.find(x => x.provider === e.target.value)!; setS({ ...s, ...p }) }}>
         {PRESETS.map(p => <option key={p.provider}>{p.provider}</option>)}
@@ -124,12 +122,13 @@ function ModelModal({ settings, save, close }: Any) {
       <input className="input mb-3" value={s.model} onChange={e => setS({ ...s, model: e.target.value })} list="model-list" placeholder="deepseek-v4-flash" />
       <datalist id="model-list">{models.map(m => <option key={m} value={m} />)}</datalist>
       <label className="text-sm muted">API Key{s.provider?.includes('Ollama') ? '（本机 Ollama 可不填）' : ''}</label>
-      <input className="input mb-4" type="password" value={s.apiKey || ''} onChange={e => setS({ ...s, apiKey: e.target.value })} placeholder="sk-..." />
+      <input className="input mb-3" type="password" value={s.apiKey || ''} onChange={e => setS({ ...s, apiKey: e.target.value })} placeholder="sk-..." />
+      <label className="flex items-center gap-2 text-sm muted mb-4"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />记住 API Key（明文保存到本机浏览器，公共电脑勿勾选）</label>
       {msg && <div className="text-sm mb-3 p-3 rounded-xl" style={{ background: 'var(--surface2)' }}>{msg}</div>}
       <div className="flex gap-2 flex-wrap">
         <button className="btn-ghost" disabled={busy} onClick={() => act(async () => { const r = await api('/api/ai/test', { method: 'POST', body: { settings: s } }); return `连接正常，模型回复：${r.reply}` })}>测试连接</button>
         <button className="btn-ghost" disabled={busy} onClick={() => act(async () => { const r = await api('/api/ai/models', { method: 'POST', body: { settings: s } }); setModels(r.models); return `获取到 ${r.models.length} 个模型，点模型名输入框可选择` })}>获取模型列表</button>
-        <button className="btn" onClick={() => { if (!s.baseUrl || !s.model || (!s.apiKey && !s.provider?.includes('Ollama'))) { setMsg('地址、模型名、API Key 三项都要填（Ollama 除外）'); return } save(s); close() }}>保存</button>
+        <button className="btn" onClick={() => { if (!s.baseUrl || !s.model || (!s.apiKey && !s.provider?.includes('Ollama'))) { setMsg('地址、模型名、API Key 三项都要填（Ollama 除外）'); return } save(s, remember); close() }}>保存</button>
       </div>
     </div>
   </div>
