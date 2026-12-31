@@ -41,7 +41,6 @@ export const STAGES: [number, number, string, number, string[]][] = [
 export const ACTIVITY = [
   { id: 1, courseId: 3, kind: 'course', label: '新增课程《计算机组成原理》', createdAt: '2026-12-31T11:10:56.896Z' },
   { id: 2, courseId: 4, kind: 'course', label: '新增课程《操作系统》', createdAt: '2026-12-31T11:11:07.059Z' },
-  { id: 3, courseId: 5, kind: 'course', label: '新增课程《英语四级 CET-4》', createdAt: '2026-12-31T11:11:19.351Z' },
   { id: 4, courseId: 6, kind: 'course', label: '新增课程《Java Web（现代后端）》', createdAt: '2026-12-31T11:17:17.941Z' },
   { id: 5, courseId: 6, kind: 'lesson', label: '学习《Java Web（现代后端）》· 示例学习记录', createdAt: '2026-12-31T11:45:36.728Z' },
 ]

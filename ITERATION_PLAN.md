@@ -4,7 +4,7 @@
 > 状态图例：`[ ]` 待办 · `[~]` 进行中 · `[x]` 完成 · `[!]` 已决策
 > 本文档是长期开发的正式技术依据。每个阶段完成后更新勾选状态与决策日志；未经确认不进入下一阶段。
 >
-> **当前状态：v2.1 路线图已冻结；P0-A 已完成；P0-B 尚未开始，等待确认后启动。**
+> **当前状态：v2.1 路线图已冻结；P0-A、P0-B 已完成；P0-C 尚未开始，等待确认后启动。**
 
 ## 0. 开发纪律
 
@@ -163,14 +163,14 @@ universal-learning-hub/
 
 前提：没有真实用户学习记录，允许按新结构重建数据库；必须保留现有课程、知识点、实验和教学内容；保留业务功能。
 
-- [ ] 设计 v1 schema：保留 `INTEGER` 主键（rowid 性能）+ 新增 `uid TEXT NOT NULL UNIQUE`（UUIDv7）、`created_at`、`updated_at`、`deleted_at`、`rev`；开启 `PRAGMA foreign_keys=ON`；外键 `ON DELETE CASCADE`；表间引用统一。
-- [ ] 索引：`course_id`/`stage_id`/`next_review_at`/`updated_at` 及常用查询列；`mistakes.lesson_id`、`tasks.due_date` 纳入使用或从 schema 移除（决策记录）。
-- [ ] 数据清理策略：P0 仍可物理删除（同步未启用前）或直接采用软删除；二选一并在决策日志记录；查询默认过滤 `deleted_at IS NULL`。
-- [ ] 版本管理：`schema_migrations` 表 + 顺序 SQL 迁移文件；或 `PRAGMA user_version`；迁移函数可重复执行/幂等。
-- [ ] 种子流程：确定性初始化（必填字段/外键顺序/事务），`lesson176.md`、`seed-data.ts` 内容完整导入；`npm run seed` 可重复执行且不产生重复数据。
-- [ ] 备份/恢复：使用 better-sqlite3 在线 `backup()` API（WAL 安全）；应用内导出/导入 JSON；校验备份可恢复（自动化测试：备份 → 改库 → 恢复 → 行数与内容一致）。
-- [ ] 测试统一使用临时数据库目录（`ULH_DATA_DIR` 指向临时目录），不触碰真实 `data/learning-hub.db`。
-- [ ] 预留同步字段但不实现同步功能。
+- [x] 设计 v1 schema：保留 `INTEGER` 主键（rowid 性能）+ 新增 `uid TEXT NOT NULL UNIQUE`（UUIDv7）、`created_at`、`updated_at`、`deleted_at`、`rev`；开启 `PRAGMA foreign_keys=ON`；外键 `ON DELETE CASCADE`；表间引用统一。
+- [x] 索引：`course_id`/`stage_id`/`next_review_at`/`updated_at` 及常用查询列；`mistakes.lesson_id`、`tasks.due_date` 纳入使用或从 schema 移除（决策记录）。
+- [x] 数据清理策略：P0 仍可物理删除（同步未启用前）或直接采用软删除；二选一并在决策日志记录；查询默认过滤 `deleted_at IS NULL`。
+- [x] 版本管理：`schema_migrations` 表 + 顺序 SQL 迁移文件；或 `PRAGMA user_version`；迁移函数可重复执行/幂等。
+- [x] 种子流程：确定性初始化（必填字段/外键顺序/事务），`lesson176.md`、`seed-data.ts` 内容完整导入；`npm run seed` 可重复执行且不产生重复数据。
+- [x] 备份/恢复：使用 better-sqlite3 在线 `backup()` API（WAL 安全）；应用内导出/导入 JSON；校验备份可恢复（自动化测试：备份 → 改库 → 恢复 → 行数与内容一致）。
+- [x] 测试统一使用临时数据库目录（`ULH_DATA_DIR` 指向临时目录），不触碰真实 `data/learning-hub.db`。
+- [x] 预留同步字段但不实现同步功能。
 
 验收：新库由迁移脚本从零构建成功；种子数据行数与内容核对通过；备份恢复测试通过；`PRAGMA integrity_check` 通过。
 
@@ -345,6 +345,11 @@ universal-learning-hub/
 | 2026-12-31 | P0-A：安全测试先用 Node 内置 `node --test` + `tsx`，P0-C 再迁 Vitest | 不提前引入测试框架；当前测试零新依赖、可 `npm test` 运行 |
 | 2026-12-31 | P0-A：Web Key 默认仅内存，勾选“记住”才写 localStorage；旧版已持久化 Key 首次加载迁入内存并从 localStorage 清除 | 默认最小化明文留存；旧数据不残留；刷新丢失 Key 属预期 |
 | 2026-12-31 | P0-A：当前工作区个人文案改为通用示例（首页称呼/副标题、种子个人计划与学习记录）；TUTOR_SYSTEM 本无个人身份不改；Git 历史经单独确认后已改写 | 历史改写需单独确认（已于当日确认执行，见下行）；README 中 GitHub 用户名/版权与 Git 作者元数据保留 |
+| 2026-12-31 | P0-B：实现 v1 schema，全部表增加 `uid`(UUIDv7)/`created_at`/`updated_at`/`deleted_at`/`rev`；每连接开启 `PRAGMA foreign_keys=ON`，子表外键 `ON DELETE CASCADE`；索引覆盖 course_id/stage_id/next_review_at/updated_at | 同步未启用前采用物理删除（级联由外键完成），`deleted_at` 仅预留供 P5 软删除，当前无软删除行故查询不加过滤；`rev` 随 UPDATE 自增 |
+| 2026-12-31 | P0-B：移除 `mistakes.lesson_id` 与 `tasks.due_date` | 代码从未写入/读取这两列，按计划二选一取“从 schema 移除”，避免虚假字段 |
+| 2026-12-31 | P0-B：版本管理用 `schema_migrations` 表 + `server/migrations/NNN_*.sql`，事务内应用且可重复执行；旧版无版本表数据库启动时改名 `.legacy-<时间戳>.bak` 后按新结构重建 | 无真实历史数据、不做旧结构兼容；保留原文件可回滚；种子按新结构从零导入 |
+| 2026-12-31 | P0-B 前置执行两项 P0-D 工作：`better-sqlite3` 11.10 → 13.2.0（独立提交）、移除 `drizzle-orm` 依赖与 `server/schema.ts` 及未使用 `db` 导出 | Node 24 无 better-sqlite3 11 预编译包，阻塞 P0-B 运行与测试；旧 `db.ts` 重建为无 Drizzle 的 `db-core.ts`；`npm audit --omit=dev` 归零 |
+| 2026-12-31 | P0-B：修复种子孤儿数据后按新 schema 导入（courses 5 / stages 29 / lessons 182 / labs 11 / activity 4）；JSON 导出导入现为基本结构校验，zod 校验与 UI 留 P1/P2 | activity 中引用不存在课程 5 的记录在 FK 下非法，已移除；备份用在线 `backup()`，恢复在连接关闭后校验并替换文件 |
 | 2026-12-31 | 改写 Git 历史：过滤所有旧提交中的称呼与个人学习记录文案；删除 `refs/original`、清空 reflog 并 gc；移除本地 `origin/main` 跟踪引用（未推送） | 本地旧对象已不可达；全部历史提交哈希变化；远端仓库替换需用户确认后 `git push --force`（或 `--force-with-lease`），在此之前远端仍含旧历史 |
 
 ## 17. 里程碑与版本规划
