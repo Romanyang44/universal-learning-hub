@@ -351,6 +351,8 @@ universal-learning-hub/
 | 2026-12-31 | P0-B 前置执行两项 P0-D 工作：`better-sqlite3` 11.10 → 13.2.0（独立提交）、移除 `drizzle-orm` 依赖与 `server/schema.ts` 及未使用 `db` 导出 | Node 24 无 better-sqlite3 11 预编译包，阻塞 P0-B 运行与测试；旧 `db.ts` 重建为无 Drizzle 的 `db-core.ts`；`npm audit --omit=dev` 归零 |
 | 2026-12-31 | P0-B：修复种子孤儿数据后按新 schema 导入（courses 5 / stages 29 / lessons 182 / labs 11 / activity 4）；JSON 导出导入现为基本结构校验，zod 校验与 UI 留 P1/P2 | activity 中引用不存在课程 5 的记录在 FK 下非法，已移除；备份用在线 `backup()`，恢复在连接关闭后校验并替换文件 |
 | 2026-12-31 | 改写 Git 历史：过滤所有旧提交中的称呼与个人学习记录文案；删除 `refs/original`、清空 reflog 并 gc；移除本地 `origin/main` 跟踪引用（未推送） | 本地旧对象已不可达；全部历史提交哈希变化；远端仓库替换需用户确认后 `git push --force`（或 `--force-with-lease`），在此之前远端仍含旧历史 |
+| 2026-12-31 | 审核修复：`redactKey` 仅替换长度 ≥4 的 key，上游非字符串 `error.message` 回退为响应文本；模型展示改按已保存的 `model` 判断；`engines.node` 暂定 `>=22`（P0-D 再升 24 + `.nvmrc`）；`.gitignore` 放行 `.env.example` 与 `data/backups/` | 修复 P0-A 引入的刷新后“未配置模型”误判与上游错误消息可能触发 `split` 的类型错误；依赖 better-sqlite3@13 要求 Node ≥22 |
+| 2026-12-31 | `POST /api/import` 导入前自动在线备份到 `data/backups/before-import-<时间戳>.db` 并在响应返回路径；启动时如发生旧库改名则打印备份路径；仓库暂不提供恢复 API | 导入为破坏性操作，自动备份降低误导入丢数据风险；恢复仍需停服手工操作，避免运行中替换数据库文件 |
 
 ## 17. 里程碑与版本规划
 
