@@ -25,9 +25,9 @@ function loadSettings() {
     const saved = JSON.parse(localStorage.getItem('ulh-model-settings') || 'null')
     const remembered = localStorage.getItem(REMEMBER_KEY) || ''
     if (saved && 'apiKey' in saved) {
-      const { apiKey, ...rest } = saved
+      const { apiKey: savedKey, ...rest } = saved
       localStorage.setItem('ulh-model-settings', JSON.stringify(rest))
-      return { ...rest, apiKey: remembered || apiKey || '' }
+      return { ...rest, apiKey: remembered || savedKey || '' }
     }
     return { ...(saved || PRESETS[0]), apiKey: remembered }
   } catch { return { ...PRESETS[0], apiKey: '' } }
@@ -76,7 +76,7 @@ export default function App() {
       <div className="faint text-xs mb-5">本机版 · 数据在自己电脑</div>
       {nav.map(n => <button key={n.name} onClick={() => go({ name: n.name })} className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-left" style={{ background: view.name === n.name ? 'var(--surface2)' : 'transparent', color: view.name === n.name ? 'var(--accent)' : 'var(--text)', fontWeight: view.name === n.name ? 700 : 400 }}><n.icon size={19} />{n.label}</button>)}
       <div className="mt-auto flex flex-col gap-2">
-        <button className="btn-ghost flex items-center gap-2 justify-center" onClick={() => setShowModel(true)}><Settings2 size={16} />{settings.apiKey || settings.provider?.includes('Ollama') ? `${settings.provider} · ${settings.model}` : '未配置模型'}</button>
+        <button className="btn-ghost flex items-center gap-2 justify-center" onClick={() => setShowModel(true)}><Settings2 size={16} />{settings.model ? `${settings.provider} · ${settings.model}` : '未配置模型'}</button>
         <button className="btn-ghost flex items-center gap-2 justify-center" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}{theme === 'dark' ? '浅色模式' : '深色模式'}</button>
       </div>
     </aside>
@@ -412,7 +412,7 @@ function TutorView({ state, settings, setShowModel }: Any) {
     try { const r = await api('/api/tutor', { method: 'POST', body: { courseId: courseId || null, message: text, settings } }); setMsgs(m => [...m, { role: 'assistant', content: r.reply, modelLabel: r.modelLabel }]) } catch (e: Any) { setMsg(e.message); load() } setBusy(false) }
   return <div>
     <div className="flex justify-between items-center flex-wrap gap-2 mb-4"><h1 className="text-2xl font-bold">AI 导师</h1>
-      <button className="btn-ghost flex gap-2 items-center" onClick={() => setShowModel(true)}><Settings2 size={16} />当前模型：{settings.apiKey || settings.provider?.includes('Ollama') ? `${settings.provider} · ${settings.model}` : '未配置，点此填 Key'}</button></div>
+      <button className="btn-ghost flex gap-2 items-center" onClick={() => setShowModel(true)}><Settings2 size={16} />当前模型：{settings.model ? `${settings.provider} · ${settings.model}` : '未配置，点此填 Key'}</button></div>
     <div className="flex gap-2 mb-4">
       <select className="input" style={{ width: 260 }} value={courseId} onChange={e => setCourseId(e.target.value ? Number(e.target.value) : '')}>
         <option value="">通用对话</option>{state.courses.filter((c: Any) => c.status === 'active').map((c: Any) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>

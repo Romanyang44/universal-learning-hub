@@ -2,7 +2,7 @@ import express from 'express'
 import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { sqlite, seedIfEmpty, now, logActivity, counts, dbPath, insert, exportData, importData } from './db'
+import { sqlite, seedIfEmpty, now, logActivity, counts, dbPath, legacyBackup, insert, exportData, importData, backupTo } from './db'
 import { chat, extractJson, testConnection, listModels, label, redactKey, TUTOR_SYSTEM } from './ai'
 
 seedIfEmpty()
@@ -38,7 +38,11 @@ function camelize(o: any) { const r: any = {}; for (const k in o) r[k.replace(/_
 app.get('/api/health', wrap(() => ({ ok: true, counts: counts(), dbPath })))
 app.get('/api/state', wrap(() => state()))
 app.get('/api/export', wrap(() => exportData()))
-app.post('/api/import', wrap((req: any) => ({ ok: true, counts: importData(req.body) })))
+app.post('/api/import', wrap(async (req: any) => {
+  const backupPath = path.resolve(path.dirname(dbPath), 'backups', `before-import-${Date.now()}.db`)
+  await backupTo(sqlite, backupPath)
+  return { ok: true, counts: importData(req.body), backupPath }
+}))
 
 app.post('/api/courses', wrap(async (req: any) => {
   const { title, category, description, goal, withAiOutline, settings } = req.body
@@ -158,4 +162,7 @@ app.post('/api/ai/models', wrap((req: any) => listModels(req.body.settings)))
 const dist = path.join(root, 'dist')
 if (fs.existsSync(dist)) { app.use(express.static(dist)); app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html'))) }
 const port = Number(process.env.PORT || 8787)
-app.listen(port, '127.0.0.1', () => console.log(`Universal Learning Hub 本机版: http://127.0.0.1:${port}  数据文件: ${dbPath}  行数: ${JSON.stringify(counts())}`))
+app.listen(port, '127.0.0.1', () => {
+  console.log(`Universal Learning Hub 本机版: http://127.0.0.1:${port}  数据文件: ${dbPath}  行数: ${JSON.stringify(counts())}`)
+  if (legacyBackup) console.log(`旧版数据库已改名为备份: ${legacyBackup}`)
+})

@@ -8,6 +8,7 @@ test('redactKey 替换消息中的 key', () => {
   assert.equal(redactKey('消息含 sk-test-secret-123456', key), '消息含 ***')
   assert.equal(redactKey('无密钥', key), '无密钥')
   assert.equal(redactKey('无密钥', undefined), '无密钥')
+  assert.equal(redactKey('abc 短 key 不替换', 'abc'), 'abc 短 key 不替换')
 })
 
 test('validateBaseUrl 仅允许 https 或本机 http', () => {
@@ -38,6 +39,13 @@ test('AI 调用失败时错误消息不回显 API Key', async () => {
     })
     globalThis.fetch = (async () => new Response(`upstream error for ${key}`, { status: 500 })) as typeof fetch
     await assert.rejects(() => chat(settings, [{ role: 'user', content: 'hi' }]), (e: Error) => {
+      assert.ok(!e.message.includes(key), e.message)
+      return true
+    })
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: { message: { code: 500, key } } }), { status: 502 })) as typeof fetch
+    await assert.rejects(() => chat(settings, [{ role: 'user', content: 'hi' }]), (e: Error) => {
+      assert.ok(e.message.includes('502'), e.message)
+      assert.ok(!e.message.includes('split is not a function'), e.message)
       assert.ok(!e.message.includes(key), e.message)
       return true
     })

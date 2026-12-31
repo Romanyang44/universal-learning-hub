@@ -1,6 +1,7 @@
 export interface ModelSettings { provider?: string; baseUrl?: string; model?: string; apiKey?: string }
 export function redactKey(msg: string, apiKey?: unknown) {
-  return typeof apiKey === 'string' && apiKey ? msg.split(apiKey).join('***') : msg
+  const key = typeof apiKey === 'string' ? apiKey : ''
+  return key.length >= 4 ? msg.split(key).join('***') : msg
 }
 export const TUTOR_SYSTEM = `你是一位耐心的 AI 导师。用简体中文教学。教学风格：先原理后应用；术语用大白话解释；给真实例子和代码/命令示例；复杂概念可用文字图示；一次只讲一个知识单元；每个知识点配练习；不要直接给出全部答案，先提问检查理解，根据回答调整难度；针对薄弱点安排复习。假设学习者从基础学起。涉及 Linux 实验优先 Ubuntu 24.04 虚拟机，危险命令（删除、分区、格式化、改系统配置）先说明风险；网络实验仅限本人拥有或已获授权的环境。`
 
@@ -30,7 +31,8 @@ async function call(settings: ModelSettings, path: string, init: RequestInit) {
   let json: any = null
   try { json = JSON.parse(text) } catch {}
   if (!res.ok) {
-    const msg = redactKey(json?.error?.message || text.slice(0, 300), settings.apiKey)
+    const rawMsg = typeof json?.error?.message === 'string' ? json.error.message : text.slice(0, 300)
+    const msg = redactKey(rawMsg, settings.apiKey)
     if (res.status === 401 || res.status === 403) throw new Error(`API Key 无效或无权限（${res.status}）：${msg}`)
     if (res.status === 404) throw new Error(`接口或模型不存在（404）：请检查 Base URL 和模型名。${msg}`)
     if (res.status === 429) throw new Error(`请求太频繁或额度不足（429）：${msg}`)

@@ -35,8 +35,7 @@ function openTemp(t: test.TestContext) {
 function snapshot(sqlite: Database.Database) {
   return {
     counts: countRows(sqlite),
-    courses: sqlite.prepare('SELECT id, uid, title, goal, rev FROM courses ORDER BY id').all(),
-    lessons: sqlite.prepare('SELECT id, uid, title, status, length(content_md) AS content_len FROM lessons ORDER BY id').all(),
+    tables: exportJson(sqlite).tables,
     integrity: sqlite.pragma('integrity_check', { simple: true }),
   }
 }
@@ -164,11 +163,15 @@ test('JSON 导出 → 改库 → 导入可往返且非法数据不破坏现有�
 test('旧版无版本表数据库会被备份并重建新结构', (t) => {
   const dir = tmpDir()
   const legacy = new Database(dbPathFor(dir))
+  legacy.pragma('journal_mode = WAL')
   legacy.exec("CREATE TABLE courses(id INTEGER PRIMARY KEY,title TEXT); INSERT INTO courses(id,title) VALUES (1,'old');")
   legacy.close()
   const { sqlite, legacyBackup } = openDatabase(dir)
   t.after(() => { if (sqlite.open) sqlite.close(); fs.rmSync(dir, { recursive: true, force: true }) })
   assert.ok(legacyBackup && fs.existsSync(legacyBackup))
+  const old = new Database(legacyBackup, { readonly: true })
+  assert.equal((old.prepare('SELECT title FROM courses WHERE id=1').get() as any).title, 'old')
+  old.close()
   const cols = (sqlite.prepare('PRAGMA table_info(courses)').all() as { name: string }[]).map(c => c.name)
   assert.ok(cols.includes('uid') && cols.includes('deleted_at') && cols.includes('rev'))
   assert.equal((sqlite.prepare('SELECT COUNT(*) c FROM courses').get() as any).c, 0)
