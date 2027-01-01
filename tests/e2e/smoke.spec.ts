@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import http from 'node:http'
+import fs from 'node:fs'
 import type { AddressInfo } from 'node:net'
 
 test.beforeEach(async ({ page }) => {
@@ -63,6 +64,90 @@ test('hash 路由刷新后保持当前页面，返回键回到上一页', async 
   await expect(page.getByRole('heading', { name: '课程中心' })).toBeVisible()
   await page.goBack()
   await expect(page.getByText('已完成知识点')).toBeVisible()
+})
+
+test('数据与备份：导出 JSON、校验失败回滚与导入恢复', async ({ page }) => {
+  await page.getByRole('button', { name: '数据与备份' }).click()
+  await expect(page.getByRole('heading', { name: '数据与备份' })).toBeVisible()
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '导出 JSON 备份' }).click()])
+  const filePath = await download.path()
+  const exported = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+  expect(exported.version).toBe(1)
+  expect(exported.tables.lessons).toHaveLength(182)
+  await expect(page.getByText(/已导出 JSON 备份/)).toBeVisible()
+
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 2, tables: {} })) })
+  await expect(page.getByText(/导入数据格式不正确/)).toBeVisible()
+
+  await page.locator('input[type="file"]').first().setInputFiles(filePath)
+  await expect(page.getByText(/导入成功/)).toBeVisible()
+  await expect(page.getByText(/backups\/before-import-/)).toBeVisible()
+
+  const [dbDownload] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '导出数据库文件（.db）' }).click()])
+  const dbPath = await dbDownload.path()
+  const header = fs.readFileSync(dbPath).subarray(0, 15).toString()
+  expect(header).toBe('SQLite format 3')
+  await page.locator('input[type="file"]').nth(1).setInputFiles(dbPath)
+  await expect(page.getByText('数据库恢复成功。')).toBeVisible()
+
+  await page.getByRole('button', { name: '关闭' }).click()
+  await expect(page.getByRole('heading', { name: '数据与备份' })).toBeHidden()
+})
+
+test('移动端视口：底部导航、安全区布局与无横向溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByText('已完成知识点')).toBeVisible()
+  const nav = page.locator('nav.app-bottom-nav')
+  await expect(nav).toBeVisible()
+  await expect(nav.getByRole('button', { name: '课程' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+  await nav.getByRole('button', { name: '课程' }).click()
+  await expect(page.getByRole('heading', { name: '课程中心' })).toBeVisible()
+})
+
+test('PWA manifest/Service Worker 与离线本地流程，AI 离线给出提示', async ({ page, context }) => {
+  await expect(page.getByText('已完成知识点')).toBeVisible()
+  const manifestRes = await page.request.get('/manifest.webmanifest')
+  expect(manifestRes.ok()).toBe(true)
+  const manifest = await manifestRes.json()
+  expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true)
+
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), undefined, { timeout: 15000 })
+  await page.reload()
+  await expect(page.getByText('已完成知识点')).toBeVisible()
+  await page.waitForFunction(
+    async () => {
+      const keys = await caches.keys()
+      const key = keys.find((k) => k.startsWith('ulh-shell-'))
+      if (!key) return false
+      const cache = await caches.open(key)
+      const reqs = await cache.keys()
+      return reqs.length >= 8 && reqs.some((r) => r.url.includes('sqlite3')) && reqs.some((r) => r.url.includes('db.worker'))
+    },
+    undefined,
+    { timeout: 15000 }
+  )
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByText('已完成知识点')).toBeVisible()
+  await expect(page.getByText(/当前处于离线状态/)).toBeVisible()
+
+  await page.getByPlaceholder('新任务，回车添加').fill('离线任务')
+  await page.getByPlaceholder('新任务，回车添加').press('Enter')
+  await expect(page.getByText('离线任务')).toBeVisible()
+
+  await page.getByRole('button', { name: 'AI 导师' }).click()
+  await page.getByPlaceholder('输入问题，Ctrl+Enter 发送').fill('测试离线')
+  await page.getByRole('button', { name: '发送' }).click()
+  await expect(page.getByText(/AI 功能暂不可用/)).toBeVisible()
+  await context.setOffline(false)
 })
 
 test('AI 导师 SSE 流式输出并可停止生成', async ({ page }) => {

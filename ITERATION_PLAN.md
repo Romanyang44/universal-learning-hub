@@ -4,7 +4,7 @@
 > 状态图例：`[ ]` 待办 · `[~]` 进行中 · `[x]` 完成 · `[!]` 已决策
 > 本文档是长期开发的正式技术依据。每个阶段完成后更新勾选状态与决策日志；未经确认不进入下一阶段。
 >
-> **当前状态：v2.1 路线图已冻结；P0（A/B/C/D）与 P1 已完成；P2 尚未开始，等待确认后启动。**
+> **当前状态：v2.1 路线图已冻结；P0（A/B/C/D）、P1 与 P2 已完成；P3 尚未开始，等待确认后启动。**
 
 ## 0. 开发纪律
 
@@ -220,13 +220,13 @@ universal-learning-hub/
 
 ## 7. P2：本地数据层与离线基础
 
-- [ ] **Web 数据引擎 Spike（先验证再定型，不提前锁定 IndexedDB）**：对 SQLite WASM + OPFS 做小规模技术验证，重点验证：主流浏览器兼容性、PWA 离线持久化、SQL 迁移文件复用、FTS5 全文检索支持、事务与并发行为、多标签页访问、数据备份与恢复、浏览器存储配额及数据清理风险、初始化速度/内存占用/查询性能。
-- [ ] 引擎选择：若 Spike 通过，优先采用 **Windows 原生 SQLite + Android 原生 SQLite + Web/PWA SQLite WASM + OPFS**，尽可能共享表结构、SQL 查询、迁移规则与数据契约；若无法满足实际要求，再回退 IndexedDB，并在决策日志中明确双数据引擎的长期维护成本。始终保留 Repository 抽象，核心业务不绑定具体驱动。
-- [ ] 数据导入导出与校验（zod）；备份/恢复 UI；数据一致性（写入事务、失败回滚）。
-- [ ] 基础 PWA：manifest、图标（含 maskable）、Service Worker 缓存应用壳、安装、更新提示（可提前在 P1 末尾落地）。
-- [ ] 离线能力建立在稳定数据层上：课程阅读、笔记、学习进度、复习等不依赖云端 AI 的功能离线可用；AI 不可用时其他功能正常运行并给出提示。
-- [ ] 响应式布局与移动端安全区/触控检查；长列表与 Markdown 渲染性能基线。
-- [ ] 存储配额/清理提示与数据导出提醒（SQLite WASM+OPFS / IndexedDB / 缓存，按最终引擎实现）。
+- [x] **Web 数据引擎 Spike（先验证再定型，不提前锁定 IndexedDB）**：对 SQLite WASM + OPFS 做小规模技术验证，重点验证：主流浏览器兼容性、PWA 离线持久化、SQL 迁移文件复用、FTS5 全文检索支持、事务与并发行为、多标签页访问、数据备份与恢复、浏览器存储配额及数据清理风险、初始化速度/内存占用/查询性能。（2026-01-01 完成：`spikes/sqlite-opfs/`，Chrome 159 实测通过迁移/FTS5/事务/外键/导出恢复/刷新持久化/多标签；生产构建通过；正式实现补充验证了 Chrome 下 Service Worker 离线加载；Firefox/Safari/移动端仍未实测）
+- [x] 引擎选择：若 Spike 通过，优先采用 **Windows 原生 SQLite + Android 原生 SQLite + Web/PWA SQLite WASM + OPFS**，尽可能共享表结构、SQL 查询、迁移规则与数据契约；若无法满足实际要求，再回退 IndexedDB，并在决策日志中明确双数据引擎的长期维护成本。始终保留 Repository 抽象，核心业务不绑定具体驱动。（选定标准 `opfs` VFS + COOP/COEP：支持多标签页；`opfs-sahpool` 无需跨源隔离但不支持多标签，仅作降级备选；暂不回退 IndexedDB；详见 `spikes/sqlite-opfs/README.md` 与决策日志）
+- [x] 数据导入导出与校验（zod）；备份/恢复 UI；数据一致性（写入事务、失败回滚）。（`DataModal` 支持 JSON 导出/导入、SQLite `.db` 导出/恢复；导入 Zod 校验、事务写入、导入前自动保存 JSON 备份；共享 SqlRepository 测试覆盖非法导入不破坏数据、导出/导入往返）
+- [x] 基础 PWA：manifest、图标（含 maskable）、Service Worker 缓存应用壳、安装、更新提示（可提前在 P1 末尾落地）。（`public/manifest.webmanifest`、4 个 192/512 图标、Vite 插件生成带预缓存清单的 `dist/sw.js`、安装入口、更新横幅、离线提示）
+- [x] 离线能力建立在稳定数据层上：课程阅读、笔记、学习进度、复习等不依赖云端 AI 的功能离线可用；AI 不可用时其他功能正常运行并给出提示。（Web 数据层迁至浏览器 OPFS SQLite WASM worker；无状态 AI 代理 `/api/ai/*`；e2e 验证离线 reload、离线建任务与 AI 离线提示）
+- [x] 响应式布局与移动端安全区/触控检查；长列表与 Markdown 渲染性能基线。（viewport-fit=cover、safe-area 底部/顶部适配、触控最小高度；Markdown 3905 字符约 0.07ms/次；e2e 覆盖 390×844 视口无横向溢出）
+- [x] 存储配额/清理提示与数据导出提醒（SQLite WASM+OPFS / IndexedDB / 缓存，按最终引擎实现）。（`数据与备份` 显示配额/占用与持久化状态、申请持久化存储；清理数据风险说明；未导出时提醒导出备份）
 
 验收：断网可完成核心本地流程；在线 AI 恢复后正常；数据导入导出可往返；PWA 可安装。
 
@@ -314,6 +314,8 @@ universal-learning-hub/
 | Capacitor 无法运行 Node 服务 | 高 | 提前抽象 Repository；客户端 SQLite 适配；不为 Android 设计 sidecar |
 | Tauri sidecar 体积/端口安全 | 中 | 仅过渡：回环 + 随机端口 + 一次性 token；最终用 Tauri SQL |
 | Tauri/Capacitor 插件与 Node 24/Vite 8 实际兼容性未验证 | 中 | 在 P3/P4 先做 spike 验证，再定方案 |
+| Web OPFS/WASM 跨浏览器、多标签并发与 COOP/COEP 影响 | 中 | Spike 与 P2 实现仅实测 Chrome；Firefox/Safari/移动端仍需补测（Safari <17 不支持当前 OPFS VFS）；正式发布前补多标签并发写冲突压测；必要时降级 `opfs-sahpool`（单标签限制）或 IndexedDB；评估 COOP/COEP 对后续跨源资源的影响 |
+| Web 客户端 OPFS 与服务端兼容 API 数据分离 | 中 | UI 只读写浏览器 OPFS；`data/learning-hub.db` 仅服务端兼容 API/测试使用并在 README 说明；P5 同步前明确兼容层去留，避免用户误把服务端数据库当主数据 |
 | API Key 迁移丢失或泄露 | 中 | 一次性迁移入口；默认不明文持久化；迁移/日志测试 |
 | 个人数据已在 Git 历史 | 中 | 清理当前文件中的个人信息；历史改写需用户确认（默认不重写） |
 | 依赖大版本升级（Vite 8、Express 5、TS 7 暂缓） | 中 | 测试网后逐项升级；TS 7 等 lint 生态支持 |
@@ -365,6 +367,11 @@ universal-learning-hub/
 | 2027-01-01 | P1 AI：`server/ai-provider.ts` 实现 OpenAI 兼容 `AiProvider`（chat/stream/test/listModels），保留 JSON 模式失败降级；`POST /api/tutor/stream` 用 SSE 增量输出，客户端 AbortController 取消并传播到上游 fetch，服务端在完成或中止时保存已生成内容；120s 超时统一为 AI_UPSTREAM/VALIDATION；旧 `chat`/`listModels` 等导出保留 | 保留现有 DeepSeek/通义/Kimi/GLM/OpenAI/OpenRouter/Ollama/自定义接入与非流式 `/api/tutor` 兼容；仅实现 P1 范围内的流式/停止/错误处理，智能重试、能力声明、Token 统计等继续延后 |
 | 2027-01-01 | P1 跨平台流式小规模验证：浏览器端用 Playwright + 本机 mock 上游验证 SSE 增量、停止生成与不继续输出；Node 侧验证 provider SSE 解析、流式错误脱敏、中止后部分内容落库；桌面 Tauri 2 / 移动 Capacitor 9 未在本机运行验证，评估为 Tauri 需在 P3 验证 plugin-http/native fetch 的流式响应支持，CapacitorHttp 可能整体缓冲，P4 可评估 WebView fetch（CORS 受限）或原生 HTTP 插件 | 本阶段只做可行性与 Web/Node 实测，不提前引入桌面/移动依赖；剩余风险登记在风险表并在 P3/P4 先 Spike 再定稿 |
 | 2027-01-01 | P1 前端：`src/App.tsx` 拆分为 `views/`、`components/`、`hooks/`、`lib/`、`config/`；hash 路由（`#/home`、`#/courses`、`#/course/:id` 等）支持刷新与返回键；`WebKeyStore` 实现 `KeyStore` 接口；`profile.ts` 配置化首页称呼/副标题；前端业务代码 `any` 清零 | 结构可维护且保持现有视觉与交互；hash 路由无需服务端改动即可刷新/返回；Key 策略不变（默认内存，勾选才 localStorage）；称呼默认留空保持原有通用问候，避免个人信息进入仓库 |
+| 2027-01-01 | P2 Web 数据引擎 Spike（`spikes/sqlite-opfs/`，`@sqlite.org/sqlite-wasm@3.55.0-build1`，Chrome 159）：标准 `opfs` VFS 需 COOP/COEP 与 SharedArrayBuffer，初始化 ~62ms，100 次查询 ~97ms，迁移复用/FTS5/事务/外键/在线导出导入/刷新持久化/多标签读写均通过；`opfs-sahpool` 无需跨源隔离（无 COOP/COEP 可运行，初始化 ~91ms，查询 ~45ms，迁移/种子/FTS5/导出恢复/持久化通过），但第二标签页报 `NoModificationAllowedError`；标准 opfs 生产构建可由 Vite 产出 wasm/worker 资源（wasm 909KB/gzip 420KB）；种子 5 课/29 阶段/182 知识点/11 实验/4 活动，DB 约 516KB；Chrome 新上下文 quota≈10GB、persisted=false | 选定**标准 `opfs` VFS + COOP/COEP** 作为 Web/PWA 数据引擎（多标签页是本地 Web 应用基本用法，sahpool 单标签限制不可接受）；`opfs-sahpool` 仅在 headers 无法启用时作降级备选；暂不回退 IndexedDB。正式实现需给 Express 静态响应和 Vite dev/preview 加 COOP/COEP、Service Worker 缓存 wasm/worker/应用壳，并补测 Firefox/Safari/移动端、并发写锁、`busy_timeout`、离线 PWA 与配额清理提示；这些未在 Spike 中实测（仅 Chrome，PWA 离线未验证），已登记风险 |
+| 2027-01-01 | P2 Spike 范围控制：Spike 脚本保留在 `spikes/sqlite-opfs/`（独立运行）；`@sqlite.org/sqlite-wasm@3.55.0-build1` 在正式实现时移入 `dependencies`（前端运行时依赖） | 先验证再定型，Spike 的 README 记录实测数据、限制与后续实现清单；主应用复用同一依赖，不引入第二个数据引擎 |
+| 2027-01-01 | P2 客户端数据层：共享 `SqlRepository`、`migrateDatabase`、`seedDatabase` 抽到 `packages/core`（`SyncDatabase` 同步接口）；服务端 `server/sql-adapter.ts` 适配 better-sqlite3，浏览器 `src/workers/db.worker.ts` 适配 SQLite WASM；前端 `api()` 将原 `/api/*` 数据路径分派到本地 `LearningService`（OPFS `/learning-hub.db`），不再调用服务端数据接口；AI 通过无状态代理 `POST /api/ai/complete`、`POST /api/ai/stream`（复用现有 `/api/ai/test`、`/api/ai/models`）；Express 与 Vite dev/preview 发送 COOP/COEP；服务端旧 `/api/*` SQLite 接口保留兼容 | 前后端共用同一套 SQL/迁移/种子，核心服务可在浏览器与服务端运行；UI 数据真正离线本地化；服务端变为静态/PWA + AI 代理 + 兼容 API。取舍：`data/learning-hub.db` 不再是 Web 界面主数据，仅服务端兼容 API 使用，需在 README 明确避免误判；COOP/COEP 限制后续跨源资源需 opt-in；`busy_timeout=5000` 用于多标签并发；AI 代理失败（离线/服务未启动）返回可读提示而不影响本地功能 |
+| 2027-01-01 | P2 PWA/离线/备份/体验：`public/manifest.webmanifest` + maskable 图标；`public/sw.js` 模板由 Vite `closeBundle` 插件注入 hashed 预缓存清单生成 `dist/sw.js`（导航 network-first 回退 index、静态资源 cache-first、不缓存 `/api/`）；`usePwa` 处理注册、更新横幅（`SKIP_WAITING` + controllerchange reload）、安装入口、在线/离线状态；`DataModal` 提供 JSON 导出/导入（Zod 校验、事务写入、导入前自动 OPFS JSON 备份）、SQLite `.db` 导出/恢复（恢复前自动备份）、存储配额/持久化/上次导出与导出提醒；移动端 safe-area 与 48px 底部导航触控目标。e2e 覆盖离线 reload、离线创建任务、AI 离线提示、数据导出/非法导入回滚/恢复、移动视口 | 离线核心流程在已加载过应用后可用；数据清理风险与导出提醒降低丢失风险；PWA 更新采用用户确认后刷新；与 P2 验收“断网可完成核心本地流程、在线 AI 恢复后正常、导入导出往返、PWA 可安装”对齐（安装在 e2e 无头环境无法验证 UI 提示，仅验证 manifest/SW 与可安装要素） |
+| 2027-01-01 | P2 性能基线：`renderMd` 处理 `server/lesson176.md`（3905 字符）2000 次耗时 139.9ms（约 0.07ms/次，输出 5065 字符）；WASM 种子/初始化/查询按 Spike 实测（初始化 ~57-91ms、种子 ~45-65ms、100 次课程查询约 91ms 标准 opfs）；e2e 主流程约 1s 量级 | 先记录基线不做无依据承诺；后续 P6 优化长列表/搜索/渲染时对比；需注意测量环境为本地 Windows Chrome，不代表低端移动设备 |
 
 ## 17. 里程碑与版本规划
 

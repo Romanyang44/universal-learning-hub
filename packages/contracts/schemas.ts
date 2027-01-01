@@ -94,6 +94,19 @@ export const quizSubmitSchema = z
 
 export const aiSettingsSchema = z.object({ settings: modelSettingsSchema })
 
+export const chatMessageSchema = z.object({ role: z.string(), content: z.string() })
+
+export const aiCompleteSchema = z.object({
+  settings: modelSettingsSchema,
+  messages: z.array(chatMessageSchema).min(1),
+  jsonMode: z.boolean().optional(),
+})
+
+export const aiStreamSchema = z.object({
+  settings: modelSettingsSchema,
+  messages: z.array(chatMessageSchema).min(1),
+})
+
 export const importSchema = z.object({
   version: z.literal(1),
   tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),

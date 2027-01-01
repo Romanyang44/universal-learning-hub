@@ -4,12 +4,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { uuidv7 } from './uuid'
 import { COURSES, STAGES, LABS, ACTIVITY } from './seed-data'
+import { betterSqliteDatabase } from './sql-adapter'
+import { migrateDatabase, seedDatabase } from '../packages/core/sql-seed'
 
 export type Db = Database.Database
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const migrationsDir = path.join(root, 'server', 'migrations')
-const SEED_TS = '2026-12-31T00:00:00.000Z'
 
 export const now = () => new Date().toISOString()
 
@@ -27,19 +28,12 @@ export function dbPathFor(dataDir: string) {
 }
 
 export function migrate(sqlite: Db) {
-  sqlite.exec('CREATE TABLE IF NOT EXISTS schema_migrations(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)')
-  const applied = new Set((sqlite.prepare('SELECT name FROM schema_migrations').all() as { name: string }[]).map((r) => r.name))
-  for (const file of fs
+  const migrations = fs
     .readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))
-    .sort()) {
-    if (applied.has(file)) continue
-    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8')
-    sqlite.transaction(() => {
-      sqlite.exec(sql)
-      sqlite.prepare('INSERT INTO schema_migrations(name, applied_at) VALUES (?,?)').run(file, now())
-    })()
-  }
+    .sort()
+    .map((file) => ({ name: file, sql: fs.readFileSync(path.join(migrationsDir, file), 'utf8') }))
+  migrateDatabase(betterSqliteDatabase(sqlite), migrations)
 }
 
 export function openDatabase(dataDir: string) {
@@ -78,61 +72,8 @@ export function updateRow(sqlite: Db, table: string, id: number | string, values
 }
 
 export function seedIfEmpty(sqlite: Db): boolean {
-  const n = (sqlite.prepare('SELECT COUNT(*) c FROM courses').get() as { c: number }).c
-  if (n > 0) return false
   const lesson176 = fs.readFileSync(path.join(root, 'server', 'lesson176.md'), 'utf8')
-  sqlite.transaction(() => {
-    for (const c of COURSES)
-      insertRow(sqlite, 'courses', {
-        id: c.id,
-        title: c.title,
-        category: c.category,
-        description: c.description,
-        goal: c.goal,
-        color: c.color,
-        icon: c.icon,
-        status: c.status,
-        created_at: c.createdAt,
-        updated_at: c.createdAt,
-      })
-    STAGES.forEach(([sid, cid, title, first, lessons], si) => {
-      insertRow(sqlite, 'stages', { id: sid, course_id: cid, title, sort: si, created_at: SEED_TS, updated_at: SEED_TS })
-      lessons.forEach((t, i) => {
-        const id = first + i
-        const values: Record<string, unknown> = { id, course_id: cid, stage_id: sid, title: t, status: 'todo', sort: i, created_at: SEED_TS, updated_at: SEED_TS }
-        if (id === 176) Object.assign(values, { status: 'learning', content_md: lesson176, last_studied_at: '2026-12-31T11:45:36.664Z' })
-        insertRow(sqlite, 'lessons', values)
-      })
-    })
-    for (const l of LABS)
-      insertRow(sqlite, 'labs', {
-        id: l.id,
-        course_id: l.courseId,
-        title: l.title,
-        objective: l.objective,
-        environment: l.environment,
-        principle: l.principle,
-        steps_md: l.stepsMd,
-        commands: l.commands,
-        expected: l.expected,
-        common_errors: l.commonErrors,
-        troubleshooting: l.troubleshooting,
-        summary: l.summary,
-        status: 'todo',
-        created_at: SEED_TS,
-        updated_at: SEED_TS,
-      })
-    for (const a of ACTIVITY)
-      insertRow(sqlite, 'activity', {
-        id: a.id,
-        course_id: a.courseId,
-        kind: a.kind,
-        label: a.label,
-        created_at: a.createdAt,
-        updated_at: a.createdAt,
-      })
-  })()
-  return true
+  return seedDatabase(betterSqliteDatabase(sqlite), { courses: COURSES, stages: STAGES, labs: LABS, activity: ACTIVITY, lesson176 })
 }
 
 const TABLES = ['courses', 'stages', 'lessons', 'labs', 'activity', 'notes', 'mistakes', 'quiz_attempts', 'tutor_messages', 'tasks', 'goals']

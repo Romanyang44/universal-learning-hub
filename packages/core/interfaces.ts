@@ -121,7 +121,6 @@ export interface Repository {
   saveQuizResults(input: QuizResultInput): Promise<void>
   exportData(): Promise<ExportPayload>
   importData(data: unknown): Promise<Record<string, number>>
-  backupTo(destPath: string): Promise<string>
 }
 
 export interface CreateCourseInput {
@@ -214,6 +213,8 @@ export interface LearningService {
   submitQuiz(input: SubmitQuizInput): Promise<QuizResult>
   testAi(settings: ModelSettings): Promise<{ ok: true; reply: string; modelLabel: string }>
   listAiModels(settings: ModelSettings): Promise<{ models: string[] }>
+  completeAi(settings: ModelSettings, messages: ChatMessage[], jsonMode?: boolean): Promise<{ content: string }>
+  streamAi(settings: ModelSettings, messages: ChatMessage[], signal: AbortSignal, onDelta: (delta: string) => void): Promise<{ done: true }>
 }
 
 export type { Course, LessonDetail, ModelSettings, Note, TutorMessage }

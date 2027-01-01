@@ -6,7 +6,9 @@ import type { z } from 'zod'
 import { AppError, isAppError, redactKey } from '../packages/core'
 import type { LearningService, TodoKind } from '../packages/core'
 import {
+  aiCompleteSchema,
   aiSettingsSchema,
+  aiStreamSchema,
   createCourseSchema,
   createLabSchema,
   idParamSchema,
@@ -25,7 +27,7 @@ import {
   updateLabSchema,
   updateLessonSchema,
 } from '../packages/contracts'
-import { sqlite, dbPath } from './db'
+import { sqlite, dbPath, backupTo } from './db'
 import { config } from './config'
 import { SqliteRepository } from './repository'
 import { createLearningService } from './services'
@@ -45,10 +47,44 @@ function normalizeError(e: unknown, apiKey?: unknown) {
   return { status: err.status, code: err.code, message: redactKey(err.message, apiKey) }
 }
 
+async function streamSse(req: Request, res: Response, run: (signal: AbortSignal, write: (payload: unknown) => void) => Promise<void>) {
+  const apiKey = (req.body as { settings?: { apiKey?: string } } | undefined)?.settings?.apiKey
+  res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' })
+  res.flushHeaders()
+  const controller = new AbortController()
+  res.on('close', () => {
+    if (!res.writableEnded) controller.abort()
+  })
+  const write = (payload: unknown) => {
+    if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`)
+  }
+  try {
+    await run(controller.signal, write)
+  } catch (e) {
+    if (!controller.signal.aborted && !res.writableEnded) {
+      const err = normalizeError(e, apiKey)
+      write({ error: { code: err.code, message: err.message } })
+    }
+  } finally {
+    if (!res.writableEnded) res.end()
+  }
+}
+
 export function createApp(service?: LearningService) {
   const app = express()
+  app.use((_req, res, next) => {
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
+    next()
+  })
   app.use(express.json({ limit: '2mb' }))
-  const svc = service ?? createLearningService({ repository: new SqliteRepository(sqlite), dbPath })
+  const svc =
+    service ??
+    createLearningService({
+      repository: new SqliteRepository(sqlite),
+      dbPath,
+      backupBeforeImport: () => backupTo(sqlite, path.resolve(path.dirname(dbPath), 'backups', `before-import-${Date.now()}.db`)),
+    })
 
   app.get('/api/health', async (_req, res) => {
     res.json(await svc.health())
@@ -145,27 +181,10 @@ export function createApp(service?: LearningService) {
   })
   app.post('/api/tutor/stream', async (req, res) => {
     const input = parse(tutorMessageSchema, req.body)
-    const apiKey = req.body?.settings?.apiKey
-    res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive' })
-    res.flushHeaders()
-    const controller = new AbortController()
-    res.on('close', () => {
-      if (!res.writableEnded) controller.abort()
-    })
-    const write = (payload: unknown) => {
-      if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`)
-    }
-    try {
-      const result = await svc.streamTutor({ ...input, courseId: input.courseId ?? null }, controller.signal, (delta) => write({ delta }))
+    await streamSse(req, res, async (signal, write) => {
+      const result = await svc.streamTutor({ ...input, courseId: input.courseId ?? null }, signal, (delta) => write({ delta }))
       write({ done: true, modelLabel: result.modelLabel })
-    } catch (e) {
-      if (!controller.signal.aborted && !res.writableEnded) {
-        const err = normalizeError(e, apiKey)
-        write({ error: { code: err.code, message: err.message } })
-      }
-    } finally {
-      if (!res.writableEnded) res.end()
-    }
+    })
   })
 
   app.post('/api/quiz/generate', async (req, res) => {
@@ -181,6 +200,17 @@ export function createApp(service?: LearningService) {
   })
   app.post('/api/ai/models', async (req, res) => {
     res.json(await svc.listAiModels(parse(aiSettingsSchema, req.body).settings))
+  })
+  app.post('/api/ai/complete', async (req, res) => {
+    const { settings, messages, jsonMode } = parse(aiCompleteSchema, req.body)
+    res.json(await svc.completeAi(settings, messages, !!jsonMode))
+  })
+  app.post('/api/ai/stream', async (req, res) => {
+    const { settings, messages } = parse(aiStreamSchema, req.body)
+    await streamSse(req, res, async (signal, write) => {
+      await svc.streamAi(settings, messages, signal, (delta) => write({ delta }))
+      write({ done: true })
+    })
   })
 
   const dist = config.distDir

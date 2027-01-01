@@ -225,6 +225,43 @@ describe('API 集成', () => {
     expect((await api('GET', '/api/tutor')).json.messages).toEqual([])
   })
 
+  test('无状态 AI 代理：complete、stream 与跨源隔离响应头', async () => {
+    const health = await fetch(baseUrl + '/api/health')
+    expect(health.headers.get('cross-origin-opener-policy')).toBe('same-origin')
+    expect(health.headers.get('cross-origin-embedder-policy')).toBe('require-corp')
+
+    ai.chat.mockResolvedValueOnce('完整回答')
+    const complete = await api('POST', '/api/ai/complete', {
+      settings: SETTINGS,
+      messages: [{ role: 'user', content: '你好' }],
+      jsonMode: true,
+    })
+    expect(complete.status).toBe(200)
+    expect(complete.json).toEqual({ content: '完整回答' })
+    expect(ai.chat.mock.calls.at(-1)?.[2]).toBe(true)
+
+    ai.streamChat.mockImplementationOnce(async function* () {
+      yield 'A'
+      yield 'B'
+    })
+    const res = await fetch(baseUrl + '/api/ai/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ settings: SETTINGS, messages: [{ role: 'user', content: '你好' }] }),
+    })
+    expect(res.status).toBe(200)
+    const text = await res.text()
+    expect(text).toContain('"delta":"A"')
+    expect(text).toContain('"delta":"B"')
+    expect(text).toContain('"done":true')
+
+    ai.chat.mockRejectedValueOnce(new Error(`proxy boom ${KEY}`))
+    const failed = await api('POST', '/api/ai/complete', { settings: SETTINGS, messages: [{ role: 'user', content: 'hi' }] })
+    expect(failed.status).toBe(502)
+    expect(failed.json.error.code).toBe('AI_UPSTREAM')
+    expect(failed.json.error.message).not.toContain(KEY)
+  })
+
   test('AI 导师流式输出：SSE 增量、结束事件并落库', async () => {
     ai.streamChat.mockImplementationOnce(async function* () {
       yield '你'

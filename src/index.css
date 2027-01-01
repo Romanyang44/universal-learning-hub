@@ -38,6 +38,7 @@ body {
   font-weight: 600;
   cursor: pointer;
   border: none;
+  min-height: 40px;
 }
 .btn:disabled {
   opacity: 0.5;
@@ -50,6 +51,7 @@ body {
   border-radius: 10px;
   padding: 8px 14px;
   cursor: pointer;
+  min-height: 40px;
 }
 .btn-danger {
   background: transparent;
@@ -58,6 +60,21 @@ body {
   border-radius: 10px;
   padding: 8px 14px;
   cursor: pointer;
+  min-height: 40px;
+}
+.app-bottom-nav button {
+  min-height: 48px;
+}
+@media (max-width: 767px) {
+  main {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+  .app-mobile-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .app-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }
 .input {
   background: var(--surface2);
