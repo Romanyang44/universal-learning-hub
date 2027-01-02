@@ -82,6 +82,7 @@ test('数据与备份：导出 JSON、校验失败回滚与导入恢复', async 
     .locator('input[type="file"]')
     .first()
     .setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 2, tables: {} })) })
+  await expect(page.getByText('已选择：bad.json')).toBeVisible()
   await expect(page.getByText(/导入数据格式不正确/)).toBeVisible()
 
   await page.locator('input[type="file"]').first().setInputFiles(filePath)
@@ -180,6 +181,8 @@ test('AI 导师 SSE 流式输出并可停止生成', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'AI 模型设置' })).toBeHidden()
 
     await page.getByRole('button', { name: 'AI 导师' }).click()
+    await page.getByRole('button', { name: '给我出 3 道练习题并检查答案' }).click()
+    await expect(page.getByPlaceholder('输入问题，Ctrl+Enter 发送')).toHaveValue('给我出 3 道练习题并检查答案')
     await page.getByPlaceholder('输入问题，Ctrl+Enter 发送').fill('你好')
     await page.getByRole('button', { name: '发送' }).click()
     await expect(page.getByText('第一段')).toBeVisible()

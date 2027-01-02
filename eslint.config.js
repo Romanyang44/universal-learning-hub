@@ -4,7 +4,7 @@ import prettier from 'eslint-config-prettier'
 import globals from 'globals'
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'spikes/**/dist/**', 'node_modules/**', 'data/**', 'playwright-report/**', 'test-results/**', 'coverage/**'] },
+  { ignores: ['dist/**', 'spikes/**/dist/**', 'node_modules/**', 'data/**', 'target/**', 'playwright-report/**', 'test-results/**', 'coverage/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,

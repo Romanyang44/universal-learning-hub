@@ -8,6 +8,9 @@
   --faint: #64748f;
   --border: #22314f;
   --accent: #38bdf8;
+  --motion-fast: 150ms;
+  --motion-base: 180ms;
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 [data-theme='light'] {
   --bg: #f4f7fb;
@@ -25,10 +28,30 @@ body {
   font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   margin: 0;
 }
+body,
+.card,
+.input,
+aside,
+nav {
+  transition:
+    background-color var(--motion-base) var(--motion-ease),
+    border-color var(--motion-base) var(--motion-ease),
+    color var(--motion-base) var(--motion-ease);
+}
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
+}
+.btn,
+.btn-ghost,
+.btn-danger {
+  transition:
+    background-color var(--motion-base) var(--motion-ease),
+    border-color var(--motion-base) var(--motion-ease),
+    color var(--motion-base) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
 }
 .btn {
   background: var(--accent);
@@ -61,6 +84,102 @@ body {
   padding: 8px 14px;
   cursor: pointer;
   min-height: 40px;
+}
+.course-card {
+  transition:
+    background-color var(--motion-base) var(--motion-ease),
+    border-color var(--motion-base) var(--motion-ease),
+    box-shadow var(--motion-base) var(--motion-ease),
+    transform var(--motion-base) var(--motion-ease);
+}
+.nav-item {
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+.nav-item-desktop {
+  color: var(--text);
+}
+.nav-item-active {
+  background-color: var(--surface2);
+  color: var(--accent);
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .nav-item-desktop:not(.nav-item-active):hover {
+    background-color: color-mix(in srgb, var(--surface2) 55%, transparent);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:not(:disabled):hover,
+  .btn-ghost:not(:disabled):hover,
+  .btn-danger:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .course-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn:not(:disabled):active,
+  .btn-ghost:not(:disabled):active,
+  .btn-danger:not(:disabled):active,
+  .nav-item:active {
+    transform: scale(0.97);
+  }
+  .course-card:active {
+    transform: scale(0.99);
+  }
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.view-enter {
+  animation: view-in var(--motion-base) var(--motion-ease) both;
+}
+.modal-backdrop {
+  animation: fade-in var(--motion-fast) var(--motion-ease) both;
+}
+.modal-panel {
+  animation: modal-in var(--motion-base) var(--motion-ease) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 .app-bottom-nav button {
   min-height: 48px;

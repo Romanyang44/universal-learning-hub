@@ -1,0 +1,18 @@
+[package]
+name = "ulh-desktop"
+version = "1.0.0"
+description = "Universal Learning Hub Windows desktop app"
+authors = ["Universal Learning Hub"]
+edition = "2021"
+rust-version = "1.97"
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
+tauri-plugin-http = "2.10.0"
+tauri-plugin-dialog = "2.9.0"
+keyring = { version = "3.6.3", default-features = false, features = ["windows-native"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }

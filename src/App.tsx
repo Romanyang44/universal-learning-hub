@@ -79,12 +79,7 @@ export default function App() {
           <button
             key={n.name}
             onClick={() => go({ name: n.name })}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-left"
-            style={{
-              background: route.name === n.name ? 'var(--surface2)' : 'transparent',
-              color: route.name === n.name ? 'var(--accent)' : 'var(--text)',
-              fontWeight: route.name === n.name ? 700 : 400,
-            }}
+            className={`nav-item nav-item-desktop flex items-center gap-3 px-3 py-2.5 rounded-xl text-left ${route.name === n.name ? 'nav-item-active' : ''}`}
           >
             <n.icon size={19} />
             {n.label}
@@ -101,9 +96,16 @@ export default function App() {
               安装应用
             </button>
           )}
-          <button className="btn-ghost flex items-center gap-2 justify-center" onClick={() => setShowModel(true)}>
-            <Settings2 size={16} />
-            {settings.model ? `${settings.provider} · ${settings.model}` : '未配置模型'}
+          <button
+            className="btn-ghost flex items-center gap-2.5 justify-start text-left"
+            title={settings.model ? `${settings.provider} · ${settings.model}` : '未配置模型'}
+            onClick={() => setShowModel(true)}
+          >
+            <Settings2 size={16} className="shrink-0" />
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block text-[11px] muted truncate">{settings.model ? settings.provider : '当前模型'}</span>
+              <span className="block text-sm truncate">{settings.model || '未配置'}</span>
+            </span>
           </button>
           <button className="btn-ghost flex items-center gap-2 justify-center" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -155,22 +157,24 @@ export default function App() {
             </button>
           </div>
         )}
-        {route.name === 'home' && <HomeView {...ctx} />}
-        {route.name === 'courses' && <CoursesView {...ctx} />}
-        {route.name === 'course' && route.id != null && <CourseView {...ctx} id={route.id} />}
-        {route.name === 'lesson' && route.id != null && <LessonView {...ctx} id={route.id} />}
-        {route.name === 'labs' && <LabsView {...ctx} />}
-        {route.name === 'lab' && route.id != null && <LabView {...ctx} id={route.id} />}
-        {route.name === 'notes' && <NotesView {...ctx} />}
-        {route.name === 'review' && <ReviewView {...ctx} />}
-        {route.name === 'tutor' && <TutorView {...ctx} />}
+        <div key={`${route.name}:${route.id ?? ''}`} className="view-enter">
+          {route.name === 'home' && <HomeView {...ctx} />}
+          {route.name === 'courses' && <CoursesView {...ctx} />}
+          {route.name === 'course' && route.id != null && <CourseView {...ctx} id={route.id} />}
+          {route.name === 'lesson' && route.id != null && <LessonView {...ctx} id={route.id} />}
+          {route.name === 'labs' && <LabsView {...ctx} />}
+          {route.name === 'lab' && route.id != null && <LabView {...ctx} id={route.id} />}
+          {route.name === 'notes' && <NotesView {...ctx} />}
+          {route.name === 'review' && <ReviewView {...ctx} />}
+          {route.name === 'tutor' && <TutorView {...ctx} />}
+        </div>
       </main>
       <nav className="md:hidden app-bottom-nav fixed bottom-0 left-0 right-0 flex justify-around py-2" style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)' }}>
         {nav.map((n) => (
           <button
             key={n.name}
             onClick={() => go({ name: n.name })}
-            className="flex flex-col items-center text-[11px] gap-0.5"
+            className="nav-item flex flex-col items-center text-[11px] gap-0.5"
             style={{ color: route.name === n.name ? 'var(--accent)' : 'var(--muted)' }}
           >
             <n.icon size={20} />

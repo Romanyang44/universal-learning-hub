@@ -1,0 +1,9 @@
+[build]
+target-dir = "target"
+
+# 本机/国内网络使用 rsproxy 镜像；如可直连 crates.io 可删除下面两节。
+[source.crates-io]
+replace-with = "rsproxy-sparse"
+
+[source.rsproxy-sparse]
+registry = "sparse+https://rsproxy.cn/index/"

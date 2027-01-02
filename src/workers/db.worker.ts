@@ -3,28 +3,30 @@ import migrationSql from '../../server/migrations/001_initial.sql?raw'
 import lesson176 from '../../server/lesson176.md?raw'
 import { COURSES, STAGES, LABS, ACTIVITY } from '../../server/seed-data'
 import { AppError, SqlRepository, migrateDatabase, seedDatabase } from '../../packages/core'
-import type { SyncDatabase } from '../../packages/core'
+import type { AsyncDatabase, SyncDatabase } from '../../packages/core'
 
 const FILE = '/learning-hub.db'
 let sqlite3: Awaited<ReturnType<typeof sqlite3InitModule>> | null = null
 let db: any = null
 let repo: SqlRepository | null = null
 
+function all(sql: string, params: any[] = []) {
+  const rows: any[] = []
+  db.exec({ sql, bind: params, rowMode: 'object', resultRows: rows })
+  return rows
+}
+
+function run(sql: string, params: any[] = []) {
+  db.exec({ sql, bind: params })
+  return { lastInsertRowid: Number(db.selectValue('SELECT last_insert_rowid()')) }
+}
+
 const adapter: SyncDatabase = {
-  all(sql, params = []) {
-    const rows: any[] = []
-    db.exec({ sql, bind: params, rowMode: 'object', resultRows: rows })
-    return rows
-  },
+  all,
   get(sql, params = []) {
-    const rows: any[] = []
-    db.exec({ sql, bind: params, rowMode: 'object', resultRows: rows })
-    return rows[0]
+    return all(sql, params)[0]
   },
-  run(sql, params = []) {
-    db.exec({ sql, bind: params })
-    return { lastInsertRowid: Number(db.selectValue('SELECT last_insert_rowid()')) }
-  },
+  run,
   exec(sql) {
     db.exec(sql)
   },
@@ -32,6 +34,34 @@ const adapter: SyncDatabase = {
     db.exec('BEGIN')
     try {
       const result = fn()
+      db.exec('COMMIT')
+      return result
+    } catch (e) {
+      try {
+        db.exec('ROLLBACK')
+      } catch {}
+      throw e
+    }
+  },
+}
+
+const asyncAdapter: AsyncDatabase = {
+  async all(sql, params = []) {
+    return all(sql, params)
+  },
+  async get(sql, params = []) {
+    return all(sql, params)[0]
+  },
+  async run(sql, params = []) {
+    return run(sql, params)
+  },
+  async exec(sql) {
+    db.exec(sql)
+  },
+  async transaction(fn) {
+    db.exec('BEGIN')
+    try {
+      const result = await fn()
       db.exec('COMMIT')
       return result
     } catch (e) {
@@ -87,13 +117,18 @@ async function ready() {
   db.exec('PRAGMA busy_timeout=5000')
   migrateDatabase(adapter, [{ name: '001_initial.sql', sql: migrationSql }])
   seedDatabase(adapter, { courses: COURSES, stages: STAGES, labs: LABS, activity: ACTIVITY, lesson176 })
-  repo = new SqlRepository(adapter)
+  repo = new SqlRepository(asyncAdapter)
 }
 
 const readyPromise = ready()
 
 const scope = self as unknown as { onmessage: ((ev: MessageEvent) => void) | null; postMessage: (msg: unknown) => void }
-scope.onmessage = async (ev: MessageEvent<{ id: number; method: string; args: unknown[] }>) => {
+let chain = Promise.resolve()
+scope.onmessage = (ev: MessageEvent<{ id: number; method: string; args: unknown[] }>) => {
+  chain = chain.then(() => handle(ev))
+}
+
+async function handle(ev: MessageEvent<{ id: number; method: string; args: unknown[] }>) {
   const { id, method, args } = ev.data
   try {
     await readyPromise

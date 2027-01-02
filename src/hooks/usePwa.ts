@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isTauriRuntime } from '../lib/client-db'
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -32,7 +33,7 @@ export function usePwa() {
   }, [])
 
   useEffect(() => {
-    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    if (isTauriRuntime() || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
     let registration: ServiceWorkerRegistration | null = null
     const onControllerChange = () => {
       if (reloadOnControllerChange.current) window.location.reload()

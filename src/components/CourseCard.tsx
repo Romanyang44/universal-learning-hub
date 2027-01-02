@@ -5,7 +5,7 @@ import { Ring } from './Ring'
 export function CourseCard({ c, go }: { c: Course; go: (route: Route) => void }) {
   const pct = c.totalLessons ? ((c.doneLessons ?? 0) / c.totalLessons) * 100 : 0
   return (
-    <div className="card p-5 flex gap-4 cursor-pointer" onClick={() => go({ name: 'course', id: c.id })}>
+    <div className="card course-card p-5 flex gap-4 cursor-pointer" onClick={() => go({ name: 'course', id: c.id })}>
       <Ring pct={pct} color={c.color} />
       <div className="min-w-0">
         <div className="font-bold flex items-center gap-2">

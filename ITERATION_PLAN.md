@@ -4,7 +4,7 @@
 > 状态图例：`[ ]` 待办 · `[~]` 进行中 · `[x]` 完成 · `[!]` 已决策
 > 本文档是长期开发的正式技术依据。每个阶段完成后更新勾选状态与决策日志；未经确认不进入下一阶段。
 >
-> **当前状态：v2.1 路线图已冻结；P0（A/B/C/D）、P1 与 P2 已完成；P3 尚未开始，等待确认后启动。**
+> **当前状态：v2.1 路线图已冻结；P0（A/B/C/D）、P1、P2 与 P3 已完成；P4 尚未开始，等待确认后启动。**
 
 ## 0. 开发纪律
 
@@ -232,15 +232,15 @@ universal-learning-hub/
 
 ## 8. P3：Windows 桌面应用（Tauri 2）
 
-- [ ] 评估并选定 Tauri 2 最新稳定（api 2.13.x / cli 2.13.x / plugin-sql 2.7.x）；此时引入 npm workspaces 与目标目录。
-- [ ] 首选：Tauri WebView + `tauri-plugin-sql` 直接运行 core 与客户端 SQLite 仓储；系统应用数据目录；本地文件管理与导入导出；离线学习；宣布不再默认依赖 Node 服务端。
-- [ ] AI Key 存系统凭据或 Stronghold（评估 `plugin-stronghold` 2.4.x 与系统钥匙串），提供从 `localStorage` 一次性迁移。
-- [ ] AI 请求走 Tauri HTTP 能力（避免 WebView CORS 限制）。
-- [ ] 过渡方案（仅在必要时）：保留 Express 作为 Node sidecar，须随机端口、一次性 token、仅 `127.0.0.1`；记录为临时方案及退场条件，不作为长期架构。
-- [ ] Tauri capabilities 最小权限、CSP、IPC 边界检查。
-- [ ] 独立安装包、图标、升级/卸载流程；安装后普通用户无需 Node/npm/浏览器。
-- [ ] 性能基线：启动时间、空闲内存、CPU、安装包体积（先测量再定目标，不凭空承诺）。
-- [ ] 实际安装并验证核心流程（非仅编译通过）。
+- [x] 评估并选定 Tauri 2 最新稳定（api 2.13.x / cli 2.13.x / plugin-sql 2.7.x）；此时引入 npm workspaces 与目标目录。（选定 Tauri 2.13.0 / CLI 2.13.1 / plugin-sql 2.7.0 / plugin-dialog 2.9.0 / plugin-http 2.10.0；npm workspaces 管理 `apps/desktop`，根 `.cargo/config.toml` 设 `target/`）
+- [x] 首选：Tauri WebView + `tauri-plugin-sql` 直接运行 core 与客户端 SQLite 仓储；系统应用数据目录；本地文件管理与导入导出；离线学习；宣布不再默认依赖 Node 服务端。（`apps/desktop` 嵌入同一 Vite 构建；SQLite 位于 `%APPDATA%\com.ulh.learninghub\learning-hub.db`；共享 core 异步仓储 + 迁移/种子；JSON 与桌面版 `.db` 导出/恢复；桌面运行不依赖 Node）
+- [x] AI Key 存系统凭据或 Stronghold（评估 `plugin-stronghold` 2.4.x 与系统钥匙串），提供从 `localStorage` 一次性迁移。（采用 Windows 凭据管理器 `keyring` 3.6：目标名 `ai-api-key.com.ulh.learninghub`；旧 localStorage Key 一次性迁入后清理，未记住时仅内存；`tests/key-store.test.ts` 覆盖）
+- [x] AI 请求走 Tauri HTTP 能力（避免 WebView CORS 限制）。（`tauri-plugin-http` 2.10 直连，scope 仅 HTTPS 与 localhost/127.0.0.1；本机 mock 验证 SSE 流式与取消）
+- [x] 过渡方案（仅在必要时）：保留 Express 作为 Node sidecar，须随机端口、一次性 token、仅 `127.0.0.1`；记录为临时方案及退场条件，不作为长期架构。（未采用：首选方案已覆盖 SQLite、文件与 HTTP，无 sidecar）
+- [x] Tauri capabilities 最小权限、CSP、IPC 边界检查。（capability：`core:default`、`sql:default` + `sql:allow-execute`、`dialog:allow-open/save/message/confirm/ask`、`http:default` 白名单；CSP 仅 self/ipc 与内联样式；自定义命令校验 `.db` 完整性、11 张必需表、迁移版本 ≥1，并禁止覆盖当前数据库；详见风险表残余限制）
+- [x] 独立安装包、图标、升级/卸载流程；安装后普通用户无需 Node/npm/浏览器。（NSIS `installMode=currentUser`、`webviewInstallMode=embedBootstrapper`；图标含 ico/png；实测静默 `/S` 安装到 `%LOCALAPPDATA%\Universal Learning Hub`、启动运行、卸载 `/S` 清理安装目录与 HKCU 卸载项且保留应用数据；未签名安装包需 SmartScreen 确认）
+- [x] 性能基线：启动时间、空闲内存、CPU、安装包体积（先测量再定目标，不凭空承诺）。（release exe：进程启动到页面标题就绪 699ms，`performance.now()` 至“正在学习的课程”可见 421ms；空闲 5s 稳定后进程树 Working Set ≈366.1MB / Private ≈287.1MB（主进程 WS 31.8MB / Private 7.9MB）；总 CPU 5s 增量 0.016s（20 逻辑核 ≈0.02%）；NSIS 安装包 9.22 MiB，安装后约 35.3MB；以上为当前本机 Windows 10/11 + WebView2 实测基线）
+- [x] 实际安装并验证核心流程（非仅编译通过）。（实际安装/启动/卸载：首次种子 5 课/29 阶段/182 知识点/11 实验/4 活动；验证本地数据读写、Keyring 记住/清除/一次性迁移、AI mock 直连流式、JSON 导出下载与导入（含确认弹窗）、桌面版 `.db` 导出/恢复/非法文件拒绝/当前库覆盖保护、导入前备份、原生打开/保存对话框权限；`npm test` 13 文件 47 用例、`typecheck`、`lint`、`build`、`test:e2e` 7/7 均通过；capability 缺少 `dialog:allow-*` 导致 `confirm` 被 ACL 拦截的问题已修复并回归）
 
 验收：Windows 安装包在目标系统安装、运行、导入现有种子内容、完成学习/AI/备份恢复/卸载；数据位于系统应用数据目录；离线可用。
 
@@ -313,7 +313,10 @@ universal-learning-hub/
 | 重构破坏 UI/API 行为 | 中 | 保持 `/api` 兼容；每阶段跑集成 + Playwright 冒烟；小步提交可回滚 |
 | Capacitor 无法运行 Node 服务 | 高 | 提前抽象 Repository；客户端 SQLite 适配；不为 Android 设计 sidecar |
 | Tauri sidecar 体积/端口安全 | 中 | 仅过渡：回环 + 随机端口 + 一次性 token；最终用 Tauri SQL |
-| Tauri/Capacitor 插件与 Node 24/Vite 8 实际兼容性未验证 | 中 | 在 P3/P4 先做 spike 验证，再定方案 |
+| Tauri/Capacitor 插件与 Node 24/Vite 8 实际兼容性未验证 | 中 | Tauri 2.13 + plugin-sql/http/dialog 已在 Windows 实测通过；Capacitor 9 仍待 P4 验证 |
+| 桌面版 `.db` 备份与浏览器版不互通 | 中 | 桌面版恢复只接受桌面版导出的 `.db`（校验必需表/迁移版本）；跨端迁移使用 JSON；后续若统一校验逻辑再放开 |
+| 桌面安装包未签名、WebView2 依赖与 Rust 工具链限制 | 中 | 当前 per-user NSIS 内置 WebView2 引导器；发布前评估代码签名与固定 WebView2 Runtime；本机仅验证 Rust 1.97 GNU 构建 |
+| 桌面自定义文件命令路径未做 fs scope 限制；JSON 备份依赖 WebView2 下载/文件选择 | 中 | 自定义命令仅做 `.db` 完整性/表/迁移校验与当前库覆盖保护，路径来自用户选择/前端；CSP 与本地可信前端降低风险，后续可加 fs 白名单或统一由 Rust 处理 JSON；JSON 导出已测下载事件，默认保存路径依赖 WebView2 设置 |
 | Web OPFS/WASM 跨浏览器、多标签并发与 COOP/COEP 影响 | 中 | Spike 与 P2 实现仅实测 Chrome；Firefox/Safari/移动端仍需补测（Safari <17 不支持当前 OPFS VFS）；正式发布前补多标签并发写冲突压测；必要时降级 `opfs-sahpool`（单标签限制）或 IndexedDB；评估 COOP/COEP 对后续跨源资源的影响 |
 | Web 客户端 OPFS 与服务端兼容 API 数据分离 | 中 | UI 只读写浏览器 OPFS；`data/learning-hub.db` 仅服务端兼容 API/测试使用并在 README 说明；P5 同步前明确兼容层去留，避免用户误把服务端数据库当主数据 |
 | API Key 迁移丢失或泄露 | 中 | 一次性迁移入口；默认不明文持久化；迁移/日志测试 |
@@ -372,6 +375,10 @@ universal-learning-hub/
 | 2027-01-01 | P2 客户端数据层：共享 `SqlRepository`、`migrateDatabase`、`seedDatabase` 抽到 `packages/core`（`SyncDatabase` 同步接口）；服务端 `server/sql-adapter.ts` 适配 better-sqlite3，浏览器 `src/workers/db.worker.ts` 适配 SQLite WASM；前端 `api()` 将原 `/api/*` 数据路径分派到本地 `LearningService`（OPFS `/learning-hub.db`），不再调用服务端数据接口；AI 通过无状态代理 `POST /api/ai/complete`、`POST /api/ai/stream`（复用现有 `/api/ai/test`、`/api/ai/models`）；Express 与 Vite dev/preview 发送 COOP/COEP；服务端旧 `/api/*` SQLite 接口保留兼容 | 前后端共用同一套 SQL/迁移/种子，核心服务可在浏览器与服务端运行；UI 数据真正离线本地化；服务端变为静态/PWA + AI 代理 + 兼容 API。取舍：`data/learning-hub.db` 不再是 Web 界面主数据，仅服务端兼容 API 使用，需在 README 明确避免误判；COOP/COEP 限制后续跨源资源需 opt-in；`busy_timeout=5000` 用于多标签并发；AI 代理失败（离线/服务未启动）返回可读提示而不影响本地功能 |
 | 2027-01-01 | P2 PWA/离线/备份/体验：`public/manifest.webmanifest` + maskable 图标；`public/sw.js` 模板由 Vite `closeBundle` 插件注入 hashed 预缓存清单生成 `dist/sw.js`（导航 network-first 回退 index、静态资源 cache-first、不缓存 `/api/`）；`usePwa` 处理注册、更新横幅（`SKIP_WAITING` + controllerchange reload）、安装入口、在线/离线状态；`DataModal` 提供 JSON 导出/导入（Zod 校验、事务写入、导入前自动 OPFS JSON 备份）、SQLite `.db` 导出/恢复（恢复前自动备份）、存储配额/持久化/上次导出与导出提醒；移动端 safe-area 与 48px 底部导航触控目标。e2e 覆盖离线 reload、离线创建任务、AI 离线提示、数据导出/非法导入回滚/恢复、移动视口 | 离线核心流程在已加载过应用后可用；数据清理风险与导出提醒降低丢失风险；PWA 更新采用用户确认后刷新；与 P2 验收“断网可完成核心本地流程、在线 AI 恢复后正常、导入导出往返、PWA 可安装”对齐（安装在 e2e 无头环境无法验证 UI 提示，仅验证 manifest/SW 与可安装要素） |
 | 2027-01-01 | P2 性能基线：`renderMd` 处理 `server/lesson176.md`（3905 字符）2000 次耗时 139.9ms（约 0.07ms/次，输出 5065 字符）；WASM 种子/初始化/查询按 Spike 实测（初始化 ~57-91ms、种子 ~45-65ms、100 次课程查询约 91ms 标准 opfs）；e2e 主流程约 1s 量级 | 先记录基线不做无依据承诺；后续 P6 优化长列表/搜索/渲染时对比；需注意测量环境为本地 Windows Chrome，不代表低端移动设备 |
+| 2027-01-02 | P3 选型与架构：Tauri 2.13.0 + CLI 2.13.1 + `tauri-plugin-sql` 2.7.0 + `tauri-plugin-http` 2.10.0 + `tauri-plugin-dialog` 2.9.0；引入 npm workspaces（`apps/desktop`）与根 `.cargo/config.toml`（`target-dir=target`）；桌面版嵌入同一 Vite 构建，使用 `tauri-plugin-sql` 直接运行共享 core 异步仓储/迁移/种子（`001_initial`），不采用 Express sidecar；本地 SQLite 位于 `%APPDATA%\com.ulh.learninghub\learning-hub.db`，导入前备份在 `backups/before-import-*.json`；Web 仍保留 Express（静态/PWA 壳、浏览器 AI 代理、兼容 API），桌面运行时不需要 Node | `tauri-plugin-sql` 已覆盖本地 SQLite 读写、无需 Node 进程/端口/token，降低体积与长期维护成本；sidecar 无必要故不实现；`@tauri-apps/plugin-sql` 与 Rust 端版本需匹配（2.7.0）；Rust 迁移内嵌 `server/migrations/001_initial.sql`，后续 schema 迁移必须同步更新 Rust 校验与迁移版本（当前只接受版本 ≥1 且校验 11 张应用表 + `_sqlx_migrations`） |
+| 2027-01-02 | P3 Key/HTTP/权限：Key 存 Windows 凭据管理器（`keyring` 3.6，服务名 `com.ulh.learninghub`，目标 `ai-api-key.com.ulh.learninghub`），不选 `plugin-stronghold`；首次启动迁移旧 `localStorage` Key（`ulh-model-api-key` 或嵌入设置中的 Key）到 keyring 后清理，迁移失败不丢旧数据；未勾选记住时仅内存；AI 走 `plugin-http` 直连（绕过 CORS），HTTP scope 仅 `https://*`、`http://localhost:*`、`http://127.0.0.1:*`（URL pattern 不支持 `[::1]`）；capability 显式授予 `sql:allow-execute` 与 dialog 全部窗口弹窗权限（`dialog:allow-open/save/message/confirm/ask`），CSP 限制为 self/ipc + 内联样式；自定义 Rust 命令校验 `.db` 完整性/表/迁移并禁止覆盖当前库 | 系统凭据管理器无需额外主密码/Stronghold 文件管理，符合“系统安全凭据”约束；旧 Web Key 不残留明文；`window.confirm` 在 Tauri 中经 dialog ACL 转发，缺少 `dialog:allow-confirm/message` 会被拒绝（实测发现并修复：缺权限时导入/删除等确认流程静默失败）；HTTP URL pattern 对 IPv6 `[::1]` 报错，文档要求本机 Ollama 用 `localhost`/`127.0.0.1`；自定义文件命令当前无 fs 白名单（已记风险），仅允许用户选择/前端传入路径并做完整性校验 |
+| 2027-01-02 | P3 安装包与验证：NSIS `installMode=currentUser`、`webviewInstallMode=embedBootstrapper`、bundle targets `nsis`；图标含 ico/png；使用 Rust 1.97 GNU 工具链（`apps/desktop/src-tauri/rust-toolchain.toml`）与仓库级 rsproxy 镜像；产物约 9.22 MiB；实测普通用户静默 `/S` 安装（`%LOCALAPPDATA%\Universal Learning Hub`）、重复安装覆盖升级、安装后启动（嵌入 `tauri.localhost` 页面、Service Worker 不注册、首次种子 5 课/29 阶段/182 知识点/11 实验/4 活动）、卸载 `/S`（清理安装目录与 HKCU 卸载项、保留应用数据）；桌面核心流程实测含 JSON 导出下载/导入确认、桌面版 `.db` 导出/恢复/非法文件拒绝/覆盖保护、Keyring 迁移、原生打开/保存对话框、本机 mock 上游 AI 流式/取消 | 普通用户无需管理员、Node、npm 或浏览器；WebView2 Runtime 作为系统组件要求，无 Runtime 时需联网由 bootstrapper 安装（离线安装需预装）；安装包未签名（SmartScreen 可能提示），正式发布前评估签名；Linux/macOS 未构建/验证；AI 未用真实服务商 Key 联网验证（本机 mock 验证协议/流式/取消）；JSON 导出依赖 WebView2 下载事件，默认保存路径由 WebView2 设置决定；桌面版 `.db` 仅桌面版可恢复，浏览器与桌面间迁移用 JSON |
+| 2027-01-02 | P3 性能基线与验收：release exe 进程启动 → CDP 页面标题就绪约 699ms；页面 `performance.now()` 至“正在学习的课程”可见约 421ms；空闲 5s 稳定后进程树（主进程 + 6 个 WebView2 子进程）Working Set ≈366.1MB、Private ≈287.1MB（主进程 WS 33.36MB、Private 8.31MB）；5s CPU 增量 0.016s（20 逻辑核 ≈0.02%）；NSIS 安装包 9.22 MiB，安装后约 35.3MB（含 WebView2Loader.dll）；`npm run typecheck`/`lint`/`build` 与 `npm test`（13 文件 47 用例）、`npm run test:e2e`（7/7）通过；P3 验收范围为本机 Windows x64 + 已安装 WebView2 的实测基线 | 先测量后记录，不把本机数字当所有硬件承诺；进程树内存包含 WebView2 多进程基础开销；桌面版无真实 AI 服务商联网测试（需用户 BYOK 后按实际网络验证），也未做长时间稳定性/大数据量压测；P4 Android 尚未开始 |
 
 ## 17. 里程碑与版本规划
 

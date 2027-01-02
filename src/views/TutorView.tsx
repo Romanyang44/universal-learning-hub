@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Send, Settings2 } from 'lucide-react'
+import { Send, Settings2, Sparkles } from 'lucide-react'
 import { Md } from '../components/Md'
 import { api, streamTutor } from '../lib/api'
 import type { ViewProps } from '../types'
@@ -10,6 +10,8 @@ interface ChatItem {
   modelLabel?: string | null
 }
 
+const suggestions = ['帮我梳理这门课的学习路线', '用一个例子解释一个容易混淆的概念', '给我出 3 道练习题并检查答案']
+
 export function TutorView({ state, settings, setShowModel }: ViewProps) {
   const [courseId, setCourseId] = useState<number | ''>('')
   const [msgs, setMsgs] = useState<ChatItem[]>([])
@@ -17,6 +19,7 @@ export function TutorView({ state, settings, setShowModel }: ViewProps) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const abortRef = useRef<AbortController | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const load = () =>
     api<{ messages: ChatItem[] }>(`/api/tutor${courseId ? `?courseId=${courseId}` : ''}`)
       .then((r) => setMsgs(r.messages))
@@ -71,13 +74,13 @@ export function TutorView({ state, settings, setShowModel }: ViewProps) {
     <div>
       <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
         <h1 className="text-2xl font-bold">AI 导师</h1>
-        <button className="btn-ghost flex gap-2 items-center" onClick={() => setShowModel(true)}>
-          <Settings2 size={16} />
-          当前模型：{settings.model ? `${settings.provider} · ${settings.model}` : '未配置，点此填 Key'}
+        <button className="btn-ghost flex gap-2 items-center max-w-full min-w-0" onClick={() => setShowModel(true)}>
+          <Settings2 size={16} className="shrink-0" />
+          <span className="truncate">当前模型：{settings.model ? `${settings.provider} · ${settings.model}` : '未配置，点此填 Key'}</span>
         </button>
       </div>
       <div className="flex gap-2 mb-4">
-        <select className="input" style={{ width: 260 }} value={courseId} onChange={(e) => setCourseId(e.target.value ? Number(e.target.value) : '')}>
+        <select className="input flex-1 max-w-[260px] min-w-0" value={courseId} onChange={(e) => setCourseId(e.target.value ? Number(e.target.value) : '')}>
           <option value="">通用对话</option>
           {state.courses
             .filter((c) => c.status === 'active')
@@ -88,7 +91,7 @@ export function TutorView({ state, settings, setShowModel }: ViewProps) {
             ))}
         </select>
         <button
-          className="btn-ghost"
+          className="btn-ghost shrink-0 whitespace-nowrap"
           onClick={async () => {
             if (confirm('清空全部导师对话？')) {
               await api('/api/tutor', { method: 'DELETE' })
@@ -101,7 +104,29 @@ export function TutorView({ state, settings, setShowModel }: ViewProps) {
       </div>
       {msg && <div className="card p-3 mb-4 text-sm">{msg}</div>}
       <div className="flex flex-col gap-3 mb-4">
-        {msgs.length === 0 && <p className="muted">问点什么吧。导师会先讲原理、一次一个单元，并用提问检查你的理解。</p>}
+        {msgs.length === 0 && (
+          <div className="card p-6 text-center">
+            <Sparkles size={26} className="mx-auto mb-3" style={{ color: 'var(--accent)' }} />
+            <h2 className="font-bold text-lg">今天想学点什么？</h2>
+            <p className="muted text-sm mt-1 max-w-md mx-auto">
+              {courseId ? '导师会结合所选课程的上下文' : '选择一门课程可获得更贴合进度的回答'}；导师会先讲原理、一次一个单元，并用提问检查你的理解。
+            </p>
+            <div className="flex flex-wrap gap-2 justify-center mt-4">
+              {suggestions.map((q) => (
+                <button
+                  key={q}
+                  className="btn-ghost text-sm"
+                  onClick={() => {
+                    setInput(q)
+                    inputRef.current?.focus()
+                  }}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {msgs.map((m, i) => (
           <div key={i} className="card p-4" style={{ alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '92%', background: m.role === 'user' ? 'var(--surface2)' : 'var(--surface)' }}>
             <Md text={m.content} />
@@ -110,10 +135,12 @@ export function TutorView({ state, settings, setShowModel }: ViewProps) {
         ))}
         {busy && <p className="muted text-sm">导师思考中…</p>}
       </div>
-      <div className="flex gap-2 sticky bottom-20 md:bottom-4">
+      <div className="card p-2 flex items-end gap-2 sticky bottom-20 md:bottom-4">
         <textarea
-          className="input"
-          rows={2}
+          ref={inputRef}
+          className="input flex-1 min-w-0"
+          rows={3}
+          style={{ resize: 'none' }}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="输入问题，Ctrl+Enter 发送"
@@ -122,11 +149,11 @@ export function TutorView({ state, settings, setShowModel }: ViewProps) {
           }}
         />
         {busy ? (
-          <button className="btn-ghost shrink-0 flex items-center gap-1" onClick={stop}>
+          <button className="btn-ghost shrink-0 flex items-center gap-1 whitespace-nowrap" onClick={stop}>
             停止生成
           </button>
         ) : (
-          <button className="btn shrink-0 flex items-center gap-1" disabled={!input.trim()} onClick={send}>
+          <button className="btn shrink-0 flex items-center gap-1 whitespace-nowrap" disabled={!input.trim()} onClick={send}>
             <Send size={16} />
             发送
           </button>

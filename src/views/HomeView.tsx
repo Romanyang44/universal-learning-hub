@@ -18,22 +18,22 @@ export function HomeView({ state, reload, go }: ViewProps) {
   return (
     <div>
       <h1 className="text-2xl font-bold">{profile.displayName ? `${greet}，${profile.displayName}` : greet}</h1>
-      <p className="muted mt-1 mb-5">{profile.homeSubtitle}</p>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+      <p className="muted mt-1 mb-4">{profile.homeSubtitle}</p>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         {[
           ['已完成知识点', `${overview.done}/${overview.total}`],
           ['待复习', overview.due],
           ['未解决错题', overview.openMistakes],
           ['课程', overview.activeCourses],
         ].map(([k, v]) => (
-          <div key={k} className="card p-4">
+          <div key={k} className="card p-3.5">
             <div className="text-2xl font-bold">{v}</div>
-            <div className="muted text-sm mt-1">{k}</div>
+            <div className="muted text-sm mt-0.5">{k}</div>
           </div>
         ))}
       </div>
-      <div className="grid md:grid-cols-2 gap-4 mb-5">
-        <div className="card p-5">
+      <div className="grid md:grid-cols-2 gap-4 items-start mb-4">
+        <div className="card p-4">
           <h3 className="font-bold flex gap-2 items-center mb-3">
             <ListTodo size={18} />
             今日任务
@@ -78,18 +78,18 @@ export function HomeView({ state, reload, go }: ViewProps) {
             />
           </div>
         </div>
-        <div className="card p-5">
+        <div className="card p-4">
           <h3 className="font-bold mb-3">本周学习统计</h3>
-          <div className="flex items-end gap-2 h-24">
+          <div className="flex items-end gap-2 h-20">
             {week.map((w) => (
               <div key={w.d} className="flex-1 flex flex-col items-center gap-1">
                 <span className="text-xs muted">{w.n || ''}</span>
-                <div style={{ height: `${Math.max(4, (w.n / maxWeek) * 64)}px`, background: 'var(--accent)', width: '70%', borderRadius: 6 }} />
+                <div style={{ height: `${Math.max(4, (w.n / maxWeek) * 48)}px`, background: 'var(--accent)', width: '70%', borderRadius: 6 }} />
                 <span className="text-xs faint">{w.d}</span>
               </div>
             ))}
           </div>
-          <h3 className="font-bold flex gap-2 items-center mt-5 mb-2">
+          <h3 className="font-bold flex gap-2 items-center mt-4 mb-2">
             <Target size={18} />
             学习目标
           </h3>
@@ -133,7 +133,7 @@ export function HomeView({ state, reload, go }: ViewProps) {
         </div>
       </div>
       {due.length > 0 && (
-        <div className="card p-5 mb-5">
+        <div className="card p-4 mb-4">
           <h3 className="font-bold mb-2">待复习（{due.length}）</h3>
           {due.slice(0, 8).map((l) => (
             <button key={l.id} className="block py-1 text-left" onClick={() => go({ name: 'review' })}>
@@ -143,14 +143,14 @@ export function HomeView({ state, reload, go }: ViewProps) {
         </div>
       )}
       <h3 className="font-bold text-lg mb-3">正在学习的课程</h3>
-      <div className="grid md:grid-cols-2 gap-4 mb-5">
+      <div className="grid md:grid-cols-2 gap-4 mb-4">
         {state.courses
           .filter((c) => c.status === 'active')
           .map((c) => (
             <CourseCard key={c.id} c={c} go={go} />
           ))}
       </div>
-      <div className="card p-5">
+      <div className="card p-4">
         <h3 className="font-bold mb-3">最近记录</h3>
         {state.activity.length === 0 && <p className="muted text-sm">暂无记录。</p>}
         {state.activity.slice(0, 10).map((a) => (

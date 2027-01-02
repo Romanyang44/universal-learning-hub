@@ -35,8 +35,13 @@
   },
   "name": "universal-learning-hub-local",
   "private": true,
+  "workspaces": [
+    "apps/desktop"
+  ],
   "scripts": {
     "build": "vite build",
+    "desktop:build": "npm run build --workspace @ulh/desktop",
+    "desktop:dev": "npm run dev --workspace @ulh/desktop",
     "dev": "vite --host 127.0.0.1 --port 5173",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

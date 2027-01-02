@@ -2,7 +2,7 @@ import { AppError, isAppError } from '../../packages/core'
 import type { LearningService, ModelSettings, TodoKind } from '../../packages/core'
 import { createLearningService } from '../../packages/core'
 import { importSchema } from '../../packages/contracts'
-import { createClientRepository } from './client-db'
+import { createClientRepository, isTauriRuntime } from './client-db'
 import type { ClientRepository } from './client-db'
 import { createProxyAiProvider } from './proxy-ai'
 
@@ -33,11 +33,13 @@ let runtimePromise: Promise<LocalRuntime> | null = null
 
 function getRuntime(): Promise<LocalRuntime> {
   runtimePromise ??= (async () => {
-    const repo = createClientRepository()
+    const desktop = isTauriRuntime()
+    const repo = await createClientRepository()
+    const ai = desktop ? (await import('./tauri-ai')).createTauriAiProvider() : createProxyAiProvider()
     const service = createLearningService({
       repository: repo,
-      ai: createProxyAiProvider(),
-      dbPath: 'OPFS:/learning-hub.db',
+      ai,
+      dbPath: desktop ? 'appdata:/learning-hub.db' : 'OPFS:/learning-hub.db',
       backupBeforeImport: () => repo.saveBackup(),
     })
     return { service, repo }
@@ -58,7 +60,7 @@ function parseImport(body: unknown) {
 }
 
 async function dispatch(path: string, opts: RequestOptions): Promise<unknown> {
-  const { service, repo } = await getRuntime()
+  const { service } = await getRuntime()
   const url = new URL(path, window.location.origin)
   const p = url.pathname
   const method = (opts.method || 'GET').toUpperCase()
@@ -68,7 +70,7 @@ async function dispatch(path: string, opts: RequestOptions): Promise<unknown> {
   if (method === 'GET' && p === '/api/state') return service.getState()
   if (method === 'GET' && p === '/api/export') return service.exportData()
   if (method === 'POST' && p === '/api/import') return service.importData(parseImport(body))
-  if (method === 'GET' && p === '/api/health') return { ok: true, counts: await repo.counts(), dbPath: 'OPFS:/learning-hub.db' }
+  if (method === 'GET' && p === '/api/health') return service.health()
 
   if (method === 'POST' && p === '/api/courses') return service.createCourse(body)
   if ((m = p.match(/^\/api\/courses\/(\d+)$/))) {
@@ -147,6 +149,7 @@ export async function streamTutor(
 export async function exportDatabaseFile(): Promise<Uint8Array> {
   try {
     const { repo } = await getRuntime()
+    if (!repo.exportBytes) throw new AppError('VALIDATION', '当前平台不支持直接导出字节，请使用本地文件导出。')
     return await repo.exportBytes()
   } catch (e) {
     throw toApiError(e)
@@ -156,8 +159,30 @@ export async function exportDatabaseFile(): Promise<Uint8Array> {
 export async function restoreDatabaseFile(bytes: Uint8Array): Promise<void> {
   try {
     const { repo } = await getRuntime()
+    if (!repo.importBytes) throw new AppError('VALIDATION', '当前平台不支持直接导入字节，请使用本地文件恢复。')
     await repo.saveBackup()
     await repo.importBytes(bytes)
+  } catch (e) {
+    throw toApiError(e)
+  }
+}
+
+export async function exportDatabaseFileTo(path: string): Promise<void> {
+  try {
+    const { repo } = await getRuntime()
+    if (!repo.exportDatabaseTo) throw new AppError('VALIDATION', '当前平台不支持导出到本地文件。')
+    await repo.exportDatabaseTo(path)
+  } catch (e) {
+    throw toApiError(e)
+  }
+}
+
+export async function restoreDatabaseFileFrom(path: string): Promise<void> {
+  try {
+    const { repo } = await getRuntime()
+    if (!repo.restoreDatabaseFrom) throw new AppError('VALIDATION', '当前平台不支持从本地文件恢复。')
+    await repo.saveBackup()
+    await repo.restoreDatabaseFrom(path)
   } catch (e) {
     throw toApiError(e)
   }

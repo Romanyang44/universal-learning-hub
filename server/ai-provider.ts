@@ -1,6 +1,8 @@
 import { AppError, label, openAiDelta, redactKey, validateBaseUrl } from '../packages/core'
 import type { AiProvider, ChatMessage, ModelSettings } from '../packages/core'
 
+type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
+
 function endpoint(base: string, path: string) {
   return base.endsWith('/v1') ? base + path : base + '/v1' + path
 }
@@ -26,16 +28,18 @@ function checkKey(settings: ModelSettings, base: string) {
   }
 }
 
-async function request(settings: ModelSettings, path: string, init: RequestInit, signal?: AbortSignal) {
+async function request(fetchImpl: FetchLike, settings: ModelSettings, path: string, init: RequestInit, signal?: AbortSignal) {
   const base = baseUrlOf(settings)
   checkKey(settings, base)
   const timeout = AbortSignal.timeout(120000)
   const combined = signal ? AbortSignal.any([signal, timeout]) : timeout
   try {
-    return await fetch(endpoint(base, path), { ...init, signal: combined, headers: { ...headersOf(settings), ...(init.headers || {}) } })
+    return await fetchImpl(endpoint(base, path), { ...init, signal: combined, headers: { ...headersOf(settings), ...(init.headers || {}) } })
   } catch (e) {
     if (signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError')
-    const reason = timeout.aborted ? '请求超时（120 秒）' : (e as { cause?: { message?: string }; message?: string })?.cause?.message || (e as Error)?.message || '网络错误'
+    const reason = timeout.aborted
+      ? '请求超时（120 秒）'
+      : (e as { cause?: { message?: string }; message?: string })?.cause?.message || (e as Error)?.message || (typeof e === 'string' && e ? e : '网络错误')
     throw new AppError('AI_UPSTREAM', redactKey(`连不上模型接口（${base}）：${reason}。请检查地址、网络，或本机 Ollama 是否已启动。`, settings.apiKey), { cause: e })
   }
 }
@@ -54,8 +58,8 @@ async function errorFrom(res: Response, apiKey?: string) {
   return new AppError('AI_UPSTREAM', `模型接口返回错误（${res.status}）：${msg}`)
 }
 
-async function call(settings: ModelSettings, path: string, init: RequestInit) {
-  const res = await request(settings, path, init)
+async function call(fetchImpl: FetchLike, settings: ModelSettings, path: string, init: RequestInit) {
+  const res = await request(fetchImpl, settings, path, init)
   if (!res.ok) throw await errorFrom(res, settings.apiKey)
   const text = await res.text()
   try {
@@ -65,19 +69,19 @@ async function call(settings: ModelSettings, path: string, init: RequestInit) {
   }
 }
 
-async function chat(settings: ModelSettings, messages: ChatMessage[], jsonMode = false): Promise<string> {
+async function chat(fetchImpl: FetchLike, settings: ModelSettings, messages: ChatMessage[], jsonMode = false): Promise<string> {
   if (!settings.model) throw new AppError('VALIDATION', '还没有选模型：请先在 AI 导师页点模型按钮完成配置。')
   const body: Record<string, unknown> = { model: settings.model, messages, temperature: 0.7 }
   if (jsonMode) body.response_format = { type: 'json_object' }
   try {
-    const j = await call(settings, '/chat/completions', { method: 'POST', body: JSON.stringify(body) })
+    const j = await call(fetchImpl, settings, '/chat/completions', { method: 'POST', body: JSON.stringify(body) })
     const c = j?.choices?.[0]?.message?.content
     if (!c) throw new AppError('AI_UPSTREAM', '模型没有返回内容，请重试。')
     return c
   } catch (e) {
     if (jsonMode && /response_format|json/i.test(e instanceof Error ? e.message : String(e))) {
       delete body.response_format
-      const j = await call(settings, '/chat/completions', { method: 'POST', body: JSON.stringify(body) })
+      const j = await call(fetchImpl, settings, '/chat/completions', { method: 'POST', body: JSON.stringify(body) })
       const c = j?.choices?.[0]?.message?.content
       if (!c) throw new AppError('AI_UPSTREAM', '模型没有返回内容，请重试。')
       return c
@@ -86,9 +90,9 @@ async function chat(settings: ModelSettings, messages: ChatMessage[], jsonMode =
   }
 }
 
-async function* stream(settings: ModelSettings, messages: ChatMessage[], signal?: AbortSignal): AsyncIterable<string> {
+async function* stream(fetchImpl: FetchLike, settings: ModelSettings, messages: ChatMessage[], signal?: AbortSignal): AsyncIterable<string> {
   if (!settings.model) throw new AppError('VALIDATION', '还没有选模型：请先在 AI 导师页点模型按钮完成配置。')
-  const res = await request(settings, '/chat/completions', { method: 'POST', body: JSON.stringify({ model: settings.model, messages, temperature: 0.7, stream: true }) }, signal)
+  const res = await request(fetchImpl, settings, '/chat/completions', { method: 'POST', body: JSON.stringify({ model: settings.model, messages, temperature: 0.7, stream: true }) }, signal)
   if (!res.ok) throw await errorFrom(res, settings.apiKey)
   if (!res.body) throw new AppError('AI_UPSTREAM', '模型没有返回内容，请重试。')
   const reader = res.body.getReader()
@@ -122,16 +126,21 @@ async function* stream(settings: ModelSettings, messages: ChatMessage[], signal?
   }
 }
 
-async function test(settings: ModelSettings) {
-  const reply = await chat(settings, [{ role: 'user', content: '只回复两个字：正常' }])
+async function test(fetchImpl: FetchLike, settings: ModelSettings) {
+  const reply = await chat(fetchImpl, settings, [{ role: 'user', content: '只回复两个字：正常' }])
   return { ok: true as const, reply: reply.slice(0, 50), modelLabel: label(settings) }
 }
 
-async function listModels(settings: ModelSettings) {
-  const j = await call(settings, '/models', { method: 'GET' })
+async function listModels(fetchImpl: FetchLike, settings: ModelSettings) {
+  const j = await call(fetchImpl, settings, '/models', { method: 'GET' })
   return { models: (j?.data || []).map((m: { id?: string }) => m.id).filter((id: unknown): id is string => typeof id === 'string' && !!id) }
 }
 
-export function createOpenAiCompatibleProvider(): AiProvider {
-  return { chat, stream, test, listModels }
+export function createOpenAiCompatibleProvider(fetchImpl: FetchLike = (input, init) => globalThis.fetch(input, init)): AiProvider {
+  return {
+    chat: (settings, messages, jsonMode) => chat(fetchImpl, settings, messages, jsonMode),
+    stream: (settings, messages, signal) => stream(fetchImpl, settings, messages, signal),
+    test: (settings) => test(fetchImpl, settings),
+    listModels: (settings) => listModels(fetchImpl, settings),
+  }
 }

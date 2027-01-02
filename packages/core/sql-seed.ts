@@ -1,5 +1,5 @@
-import { insertRow, now } from './sql'
-import type { SyncDatabase } from './sql'
+import { insertRow, insertRowAsync, now } from './sql'
+import type { AsyncDatabase, SyncDatabase } from './sql'
 
 export interface SeedCourse {
   id: number
@@ -60,12 +60,12 @@ export function migrateDatabase(db: SyncDatabase, migrations: { name: string; sq
   }
 }
 
-export function seedDatabase(db: SyncDatabase, data: SeedData): boolean {
-  const count = Number(db.get('SELECT COUNT(*) c FROM courses')?.c ?? 0)
-  if (count > 0) return false
-  db.transaction(() => {
-    for (const c of data.courses) {
-      insertRow(db, 'courses', {
+function seedRecords(data: SeedData): [string, Record<string, unknown>][] {
+  const records: [string, Record<string, unknown>][] = []
+  for (const c of data.courses) {
+    records.push([
+      'courses',
+      {
         id: c.id,
         title: c.title,
         category: c.category,
@@ -76,19 +76,22 @@ export function seedDatabase(db: SyncDatabase, data: SeedData): boolean {
         status: c.status,
         created_at: c.createdAt,
         updated_at: c.createdAt,
-      })
-    }
-    data.stages.forEach(([sid, cid, title, first, lessons], si) => {
-      insertRow(db, 'stages', { id: sid, course_id: cid, title, sort: si, created_at: SEED_TS, updated_at: SEED_TS })
-      lessons.forEach((t, i) => {
-        const id = first + i
-        const values: Record<string, unknown> = { id, course_id: cid, stage_id: sid, title: t, status: 'todo', sort: i, created_at: SEED_TS, updated_at: SEED_TS }
-        if (id === 176) Object.assign(values, { status: 'learning', content_md: data.lesson176, last_studied_at: '2026-12-31T11:45:36.664Z' })
-        insertRow(db, 'lessons', values)
-      })
+      },
+    ])
+  }
+  data.stages.forEach(([sid, cid, title, first, lessons], si) => {
+    records.push(['stages', { id: sid, course_id: cid, title, sort: si, created_at: SEED_TS, updated_at: SEED_TS }])
+    lessons.forEach((t, i) => {
+      const id = first + i
+      const values: Record<string, unknown> = { id, course_id: cid, stage_id: sid, title: t, status: 'todo', sort: i, created_at: SEED_TS, updated_at: SEED_TS }
+      if (id === 176) Object.assign(values, { status: 'learning', content_md: data.lesson176, last_studied_at: '2026-12-31T11:45:36.664Z' })
+      records.push(['lessons', values])
     })
-    for (const l of data.labs) {
-      insertRow(db, 'labs', {
+  })
+  for (const l of data.labs) {
+    records.push([
+      'labs',
+      {
         id: l.id,
         course_id: l.courseId,
         title: l.title,
@@ -104,18 +107,41 @@ export function seedDatabase(db: SyncDatabase, data: SeedData): boolean {
         status: 'todo',
         created_at: SEED_TS,
         updated_at: SEED_TS,
-      })
-    }
-    for (const a of data.activity) {
-      insertRow(db, 'activity', {
+      },
+    ])
+  }
+  for (const a of data.activity) {
+    records.push([
+      'activity',
+      {
         id: a.id,
         course_id: a.courseId,
         kind: a.kind,
         label: a.label,
         created_at: a.createdAt,
         updated_at: a.createdAt,
-      })
-    }
+      },
+    ])
+  }
+  return records
+}
+
+export function seedDatabase(db: SyncDatabase, data: SeedData): boolean {
+  const count = Number(db.get('SELECT COUNT(*) c FROM courses')?.c ?? 0)
+  if (count > 0) return false
+  const records = seedRecords(data)
+  db.transaction(() => {
+    for (const [table, values] of records) insertRow(db, table, values)
+  })
+  return true
+}
+
+export async function seedDatabaseAsync(db: AsyncDatabase, data: SeedData): Promise<boolean> {
+  const count = Number((await db.get('SELECT COUNT(*) c FROM courses'))?.c ?? 0)
+  if (count > 0) return false
+  const records = seedRecords(data)
+  await db.transaction(async () => {
+    for (const [table, values] of records) await insertRowAsync(db, table, values)
   })
   return true
 }
